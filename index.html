@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>DOOMED COMBAT 3D — Bojo Solutions</title>
+  <link rel="icon" type="image/png" href="assets/icon-512.png" />
+  <link rel="stylesheet" href="styles/kombat.css?v=combat-v3-polish2-20261227" />
+</head>
+<body>
+  <div id="game-shell">
+    <!-- ==================== TITLE SCREEN ==================== -->
+    <section id="screen-title" class="screen active">
+      <div class="title-bg"></div>
+      <div class="title-faceoff" aria-hidden="true">
+        <div class="faceoff-fighter faceoff-left">
+          <div class="faceoff-glow hero-glow"></div>
+          <img src="assets/characters/faceoff_web_slinger.png" alt="" class="faceoff-sprite hero-sprite" />
+        </div>
+        <div class="faceoff-fighter faceoff-right">
+          <div class="faceoff-glow doom-glow"></div>
+          <img src="assets/characters/faceoff_vanish_woman.png" alt="" class="faceoff-sprite doom-sprite" />
+        </div>
+      </div>
+      <div class="title-content v110-home">
+        <div class="studio-badge">BOJO SOLUTIONS • COMBAT V3 • PLAYTEST BUILD</div>
+        <h1 class="game-logo">
+          <span class="logo-doomed">DOOMED</span>
+          <span class="logo-kombat">COMBAT 3D</span>
+        </h1>
+        <div class="title-buttons">
+          <button id="btn-realism-pilot" class="btn-3d btn-primary">CHOOSE FIGHTER • TRAINING</button>
+          <button id="btn-realism-swap" class="btn-3d btn-training">CHOOSE FIGHTER • VERSUS AI</button>
+          <button id="btn-realism-versus" class="btn-3d btn-secondary">QUICK MATCH • IRONWOLF VS VANISH</button>
+
+
+
+
+
+        </div>
+        <div id="player-records-bar" class="records-bar"></div>
+      </div>
+    </section>
+
+    <!-- ==================== CHARACTER SELECT SCREEN ==================== -->
+    <section id="screen-select" class="screen">
+      <header class="select-header">
+        <button id="btn-select-back" class="btn-small">← TITLE</button>
+        <div class="select-title-wrap">
+          <div id="select-mode-label" class="select-mode-badge">VERSUS MODE</div>
+          <h2 id="select-step-title">STEP 1: PICK YOUR FIGHTER</h2>
+        </div>
+        <div class="select-diff-wrap" id="difficulty-toggle" role="group" aria-label="CPU Difficulty">
+          <span class="diff-label">AI:</span>
+          <button type="button" class="diff-btn" data-diff="easy">EASY</button>
+          <button type="button" class="diff-btn active" data-diff="normal">NORMAL</button>
+          <button type="button" class="diff-btn" data-diff="hard">HARD</button>
+        </div>
+        <div class="select-stage-wrap">
+          <label for="stage-picker">ARENA:</label>
+          <select id="stage-picker"></select>
+        </div>
+      </header>
+
+      <div class="matchup-bar">
+        <div id="slot-p1" class="fighter-slot active-slot">
+          <img id="p1-preview-img" src="assets/characters/portrait_web_slinger.webp" alt="P1" />
+          <div class="slot-info">
+            <div class="slot-tag p1-tag">P1 • YOUR FIGHTER</div>
+            <div id="p1-preview-name" class="slot-name">WEB SLINGER</div>
+            <div id="p1-preview-power" class="slot-power">SPECIAL: SILK ZIP</div>
+            <div id="p1-preview-stats" class="slot-stats"></div>
+          </div>
+        </div>
+
+        <div class="vs-center">
+          <div class="vs-badge">VS</div>
+          <div class="vs-actions">
+            <button id="btn-random-opponent" class="btn-random">RANDOM</button>
+            <button id="btn-start-fight" class="btn-fight">FIGHT!</button>
+          </div>
+        </div>
+
+        <div id="slot-p2" class="fighter-slot">
+          <div class="slot-info right-align">
+            <div class="slot-tag p2-tag">P2 • OPPONENT</div>
+            <div id="p2-preview-name" class="slot-name">VANISH WOMAN</div>
+            <div id="p2-preview-power" class="slot-power">SUPER: PRISMATIC COLLAPSE</div>
+            <div id="p2-preview-stats" class="slot-stats right"></div>
+          </div>
+          <img id="p2-preview-img" src="assets/characters/portrait_prism_veil.webp" alt="P2" />
+        </div>
+      </div>
+
+      <div id="faction-tabs" class="faction-tabs"></div>
+      <div id="roster-grid" class="roster-grid"></div>
+    </section>
+
+    <!-- ==================== ARCADE TOWER SCREEN ==================== -->
+    <section id="screen-tower" class="screen">
+      <header class="select-header">
+        <button id="btn-tower-back" class="btn-small">← SELECT</button>
+        <div class="select-title-wrap">
+          <div class="select-mode-badge">DOOMED COMBAT • 6-MATCH CAMPAIGN</div>
+          <h2 id="tower-header-title">ARCADE TOWER</h2>
+        </div>
+        <div id="tower-progress-badge" class="tower-prog-badge">MATCH 1 / 6</div>
+        <button id="btn-tower-fight" class="btn-fight">NEXT FIGHT →</button>
+      </header>
+      <div class="tower-body">
+        <div id="tower-player-card" class="tower-player-card"></div>
+        <div id="tower-rungs" class="tower-rungs"></div>
+      </div>
+    </section>
+
+    <!-- ==================== FIGHT SCREEN ==================== -->
+    <section id="screen-fight" class="screen">
+      <canvas id="kombat-canvas" width="1280" height="720"></canvas>
+
+      <!-- COMPACT SINGLE-ROW TOP COMBAT HUD -->
+      <div id="fight-hud">
+        <div class="hud-fighter hud-p1">
+          <img id="hud-p1-portrait" class="hud-portrait" src="" alt="P1" />
+          <div class="hud-bars">
+            <div class="hud-name-row">
+              <span id="hud-p1-name" class="hud-name">WEB SLINGER</span>
+              <div id="hud-p1-orbs" class="win-orbs"><span class="orb"></span><span class="orb"></span></div>
+            </div>
+            <div class="hp-track">
+              <div id="hud-p1-hp-drain" class="hp-drain"></div>
+              <div id="hud-p1-hp" class="hp-fill p1-hp"></div>
+            </div>
+            <div class="meter-track">
+              <div id="hud-p1-meter" class="meter-fill"></div>
+              <span class="meter-label">POWER</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-center">
+          <div class="hud-center-top">
+            <div id="hud-round" class="hud-round">R1</div>
+            <div id="hud-timer" class="hud-timer">99</div>
+          </div>
+          <div class="hud-mini-actions">
+            <button id="btn-mute" class="mini-btn icon-btn" title="Mute/Unmute" aria-label="Toggle Sound">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            </button>
+            <button id="btn-quit-fight" class="mini-btn icon-btn menu-icon-btn" title="Pause Menu" aria-label="Pause Menu">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="hud-fighter hud-p2">
+          <div class="hud-bars">
+            <div class="hud-name-row reverse">
+              <span id="hud-p2-name" class="hud-name">LORD DOOM</span>
+              <div id="hud-p2-orbs" class="win-orbs"><span class="orb"></span><span class="orb"></span></div>
+            </div>
+            <div class="hp-track">
+              <div id="hud-p2-hp-drain" class="hp-drain right"></div>
+              <div id="hud-p2-hp" class="hp-fill p2-hp right"></div>
+            </div>
+            <div class="meter-track">
+              <div id="hud-p2-meter" class="meter-fill right"></div>
+              <span class="meter-label">POWER</span>
+            </div>
+          </div>
+          <img id="hud-p2-portrait" class="hud-portrait" src="" alt="P2" />
+        </div>
+      </div>
+
+      <div id="arena-banner" class="arena-banner hidden" role="status" aria-live="polite">
+        <div id="arena-banner-main" class="arena-banner-main"></div>
+        <div id="arena-banner-sub" class="arena-banner-sub"></div>
+      </div>
+
+      <!-- COMBO COUNTER -->
+      <div id="combo-p1" class="combo-box left hidden">
+        <div id="combo-p1-num" class="combo-num">3 HITS!</div>
+        <div id="combo-p1-name" class="combo-name">TRIPLE FIST BREAKER</div>
+      </div>
+      <div id="combo-p2" class="combo-box right hidden">
+        <div id="combo-p2-num" class="combo-num">2 HITS!</div>
+      </div>
+
+      <!-- ZERO-OVERLAP RESPONSIVE TOUCH CONTROLS OVERLAY -->
+      <div id="touch-overlay">
+        <!-- LEFT SIDE: ONLY THE 8-WAY Arcade Combat JOYSTICK (zero buttons) -->
+        <div class="left-controls-stack">
+          <div id="joystick-base" class="joystick-base" aria-label="8-Way Movement Joystick">
+            <div id="joy-sector-glow" class="joy-sector-glow"></div>
+            <div class="joy-ring">
+              <span class="joy-arrow up" data-dir="N">▲</span>
+              <span class="joy-arrow up-right" data-dir="NE">◥</span>
+              <span class="joy-arrow right" data-dir="E">▶</span>
+              <span class="joy-arrow down-right" data-dir="SE">◢</span>
+              <span class="joy-arrow down" data-dir="S">▼</span>
+              <span class="joy-arrow down-left" data-dir="SW">◣</span>
+              <span class="joy-arrow left" data-dir="W">◀</span>
+              <span class="joy-arrow up-left" data-dir="NW">◤</span>
+            </div>
+            <div id="joystick-knob" class="joystick-knob"></div>
+          </div>
+        </div>
+
+        <!-- RIGHT SIDE: ERGONOMIC 3x2 TACTICAL PAD — ALL ATTACKS ON THE RIGHT -->
+        <div class="right-controls-grid">
+          <button id="zone-light-punch" class="attack-zone hand-zone" data-cmd="LP">
+            <span class="zone-title">LIGHT PUNCH</span>
+            <span class="zone-key">I</span>
+          </button>
+          <button id="zone-heavy-punch" class="attack-zone hand-zone" data-cmd="HP">
+            <span class="zone-title">HEAVY PUNCH</span>
+            <span class="zone-key">O</span>
+          </button>
+          <button id="zone-high-kick" class="attack-zone leg-zone" data-cmd="HK">
+            <span class="zone-title">HIGH KICK</span>
+            <span class="zone-key">Q</span>
+          </button>
+          <button id="btn-block" class="action-pill block-btn">
+            <span class="act-label">BLOCK</span>
+            <span class="zone-key">SHIFT</span>
+          </button>
+          <button id="btn-special" class="action-pill special-btn">
+            <span id="special-btn-label" class="act-label">SPECIAL</span>
+            <span class="zone-key">SPACE</span>
+          </button>
+          <button id="zone-low-kick" class="attack-zone leg-zone" data-cmd="LK">
+            <span class="zone-title">LOW KICK</span>
+            <span class="zone-key">E</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- SURVIVAL STREAK BADGE -->
+      <div id="survival-badge" class="survival-badge hidden">STREAK: 0 • BEST: 0</div>
+
+      <!-- TRAINING MODE FLOATING STRIP -->
+      <div id="training-bar" class="training-bar hidden">
+        <span class="tr-label">DUMMY:</span>
+        <button type="button" class="tr-btn active" data-dummy="stand">STAND</button>
+        <button type="button" class="tr-btn" data-dummy="block">BLOCK</button>
+        <button type="button" class="tr-btn" data-dummy="fight">FIGHT</button>
+        <button type="button" id="btn-tr-meter" class="tr-btn accent">REFILL</button>
+        <button type="button" id="btn-tr-moves" class="tr-btn">MOVES</button>
+        <button class="tr-btn" data-realism-move="HOOK">HOOK H</button>
+        <button class="tr-btn" data-realism-move="FRONT_KICK">PUSH KICK F</button>
+        <button class="tr-btn" data-realism-move="DODGE">DODGE G</button>
+      </div>
+
+      <!-- PAUSE MENU OVERLAY -->
+      <div id="pause-modal" class="modal hidden">
+        <div class="modal-card pause-card">
+          <div class="modal-sub">GAME PAUSED</div>
+          <h2 class="modal-title">DOOMED COMBAT</h2>
+          <div class="pause-grid">
+            <button id="btn-pause-resume" class="btn-primary">RESUME</button>
+            <button id="btn-pause-moves" class="btn-training">MOVE LIST &amp; COMBOS</button>
+            <button id="btn-pause-restart" class="btn-secondary">RESTART MATCH</button>
+            <button id="btn-pause-select" class="btn-secondary">CHARACTER SELECT</button>
+            <button id="btn-pause-sound" class="btn-secondary">SOUND: ON</button>
+            <button id="btn-pause-title" class="btn-boss">TITLE SCREEN</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MOVE LIST & COMBOS MODAL -->
+      <div id="movelist-modal" class="modal hidden">
+        <div class="modal-card movelist-card">
+          <div class="modal-sub">DOOMED COMBAT 3D • COMBAT MANUAL</div>
+          <h2 id="movelist-fighter-title" class="modal-title">FIGHTER MOVES</h2>
+          <div id="movelist-content" class="movelist-body"></div>
+          <div class="modal-actions">
+            <button id="btn-movelist-close" class="btn-primary">BACK TO FIGHT</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- MATCH END OVERLAY -->
+      <div id="match-end-modal" class="modal hidden">
+        <div class="modal-card">
+          <div id="modal-subtitle" class="modal-sub">COMBAT COMPLETE</div>
+          <h2 id="modal-title" class="modal-title">WEB SLINGER WINS!</h2>
+          <img id="modal-winner-img" class="modal-portrait" src="" alt="Winner" />
+          <div id="modal-quote" class="modal-quote"></div>
+          <div id="modal-score" class="modal-score">2 — 0</div>
+          <div id="modal-extra-stats" class="modal-extra-stats hidden"></div>
+          <div class="modal-actions">
+            <button id="btn-next-ladder" class="btn-boss hidden">TOWER PROGRESS →</button>
+            <button id="btn-next-survival" class="btn-survival hidden">NEXT CHALLENGER (+35% HP) →</button>
+            <button id="btn-rematch" class="btn-primary">REMATCH</button>
+            <button id="btn-back-select" class="btn-secondary">CHARACTER SELECT</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="src/app.js?v=combat-v3-polish2-20261227"></script>
+</body>
+</html>

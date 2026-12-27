@@ -1,0 +1,180 @@
+import * as THREE from '../vendor/three.module.min.js';
+import { MOCAP } from './mocap_data.js';
+const CHILD={Spine:'Chest',Chest:'Neck',Neck:'Head',LeftShoulder:'LeftUpperArm',RightShoulder:'RightUpperArm',LeftUpperArm:'LeftLowerArm',RightUpperArm:'RightLowerArm',LeftLowerArm:'LeftHand',RightLowerArm:'RightHand',LeftUpperLeg:'LeftLowerLeg',RightUpperLeg:'RightLowerLeg',LeftLowerLeg:'LeftFoot',RightLowerLeg:'RightFoot'};
+const Q=a=>new THREE.Quaternion(...a);
+const V=a=>new THREE.Vector3(...a);
+const bones=Object.keys(MOCAP.idle.frames[0].q);
+const ARM=/Arm|Hand|Shoulder/, LEG=/Leg|Foot/;
+export function applyMocapClips(rig, clips){
+ if(!rig.isGlb || !bones.every(n=>rig.bones[n])) return clips;
+ rig.rootGroup.updateMatrixWorld(true);
+ const rest={},dirs={};
+ for(const n of bones){
+  const b=rig.bones[n];if(!b)continue;
+  rest[n]={q:b.getWorldQuaternion(new THREE.Quaternion()),p:b.getWorldPosition(new THREE.Vector3()),parent:b.parent.getWorldQuaternion(new THREE.Quaternion())};
+ }
+ for(const n in CHILD){if(rest[n]&&rest[CHILD[n]])dirs[n]=rest[CHILD[n]].p.clone().sub(rest[n].p).normalize();}
+ rig.groundRest={};
+ for(const s of ['Left','Right'])rig.groundRest[s]={height:rest[s+'Foot'].p.y, q:rest[s+'Foot'].q.clone()};
+ // Add capture-based variants without changing the baseline's input timing.
+ clips.dodge=clips.dash.clone();clips.dodge.name='dodge';
+ if(!clips.hook){clips.hook=clips.heavy_punch.clone();clips.hook.name='hook';}
+ clips.front_kick=clips.high_kick.clone();clips.front_kick.name='front_kick';
+ if(!clips.jump_load){clips.jump_load=clips.crouch.clone();clips.jump_load.name='jump_load';clips.jump_load.duration=.155;}
+ clips.low_block=clips.block.clone();clips.low_block.name='low_block';
+ // Low block inherits the crouching lower body rather than the high-block stance.
+ for(const tr of clips.low_block.tracks){
+  if(tr.name.startsWith('Hips.')||LEG.test(tr.name)){
+   const src=clips.crouch.tracks.find(t=>t.name===tr.name);if(src){let n=src.getValueSize();tr.times=new Float32Array([0,.4]);tr.values=new Float32Array([...src.values.slice(0,n),...src.values.slice(0,n)]);}
+  }
+ }
+ for(const [name,source] of Object.entries(MOCAP)){
+  const base=clips[name];if(!base)continue;
+  const frames=source.frames,n=frames.length, duration=name.startsWith("walk")?.62:name==="getup"?.42:name==="knockdown_ground"?.64:base.duration;
+  const alignment={};
+  for(const bn of bones){
+   if(!rest[bn])continue;
+   alignment[bn]=new THREE.Quaternion();
+   if(dirs[bn]&&source.restDirs[bn]) alignment[bn].setFromUnitVectors(dirs[bn],V(source.restDirs[bn]).normalize());
+  }
+  const time=(i)=>{const t=i/(n-1),p=source.peak;if(p===null)return t*duration;const ap=.49;return (t<p?t/p*ap:ap+(t-p)/(1-p)*(1-ap))*duration;};
+  const times=Array.from({length:n},(_,i)=>time(i));
+  const output={};for(const bn of bones)output[bn]=[];
+  const byName=new Map(base.tracks.map(t=>[t.name,t]));
+  const interp={};for(const bn of bones){const tr=byName.get(bn+'.quaternion');if(tr)interp[bn]=tr.createInterpolant();}
+  const walking=name.startsWith('walk')||name==='dash', jumping=name.startsWith('jump')||name==='land', kicking=name.includes('kick')||name==='air_knee', punching=name.includes('punch')||name==='hook'||name==='uppercut'||name==='feral_lunge';
+  const defense=['block','low_block','block_stun'].includes(name),reaction=name.startsWith('hit_')||name==='knockdown_ground'||name==='getup';
+  function weight(bn,t){
+   let w=name==='idle'?.24:walking?(LEG.test(bn)?.85:ARM.test(bn)?.06:.48):jumping?(LEG.test(bn)?.78:ARM.test(bn)?.28:.52):kicking?(LEG.test(bn)?.8:ARM.test(bn)?.12:.48):punching?(ARM.test(bn)?((name==='light_punch'&&bn.startsWith('Left'))||(name!=='light_punch'&&bn.startsWith('Right'))?.85:.2):LEG.test(bn)?.24:.62):.32;
+   // Human capture contribution remains visible without flattening the authored deep knee tuck.
+   if(jumping)w=LEG.test(bn)?.27:ARM.test(bn)?.30:.36;
+   if(name==='jump_load'||name==='land')w=LEG.test(bn)?.22:.30;
+   if(name==='air_knee'||name==='air_punch'||name==='feral_lunge'||name==='uppercut')w=ARM.test(bn)?.35:LEG.test(bn)?.20:.32;
+   if(name==='hook')w=ARM.test(bn)?.48:LEG.test(bn)?.18:.46;
+   if(defense)w=ARM.test(bn)?.48:LEG.test(bn)?.14:.28;
+   if(reaction)w=name==='getup'?(LEG.test(bn)?.12:ARM.test(bn)?.10:.14):name==='knockdown_ground'?.27:.28;
+   if(name==='low_kick')w=LEG.test(bn)?.18:.12;
+   if(name==='crouch')w=LEG.test(bn)?.50:ARM.test(bn)?.1:.36;
+   if(name==='dodge')w=LEG.test(bn)?.6:ARM.test(bn)?.12:.3;
+   if(bn.endsWith('Foot')||bn.endsWith('Hand'))w*=.35;
+   if(!walking&&name!=='idle') w*=Math.min(1,Math.max(0,t*8),Math.max(0,(1-t)*8));
+   return w;
+  }
+  for(let i=0;i<n;i++){
+   const world={};
+   for(const bn of bones){
+    if(!rest[bn]||!frames[i].q[bn])continue;
+    world[bn]=Q(frames[i].q[bn]).multiply(alignment[bn]).multiply(rest[bn].q).normalize();
+   }
+   for(const bn of bones){
+    if(!world[bn]||!interp[bn])continue;
+    let par=rig.bones[bn].parent.name;
+    let q=(world[par]||rest[bn].parent).clone().invert().multiply(world[bn]).normalize();
+    const baseQ=Q(Array.from(interp[bn].evaluate(times[i]/duration*base.duration)));
+    // Avoid extreme source twist causing armor interpenetration; blend only the human motion contribution.
+    const w=weight(bn,i/(n-1));
+    const maxAngular=bn==='Hips'||bn==='Spine'||bn==='Chest'?1.15:2.2;
+    const angle=baseQ.angleTo(q); if(angle>maxAngular)q=baseQ.clone().slerp(q,maxAngular/angle);
+    q=baseQ.slerp(q,w).normalize();output[bn].push(q.x,q.y,q.z,q.w);
+   }
+  }
+  const tracks=base.tracks.filter(t=>!bones.includes(t.name.split('.')[0])||!t.name.endsWith('.quaternion'));
+  for(const bn of bones)if(output[bn].length===n*4)tracks.push(new THREE.QuaternionKeyframeTrack(bn+'.quaternion',times,output[bn]));
+  const pos=byName.get('Hips.position');if(pos){
+    const ip=pos.createInterpolant(); const p=[];
+    for(let i=0;i<n;i++){const a=Array.from(ip.evaluate(times[i]/duration*base.duration));if(!jumping&&!reaction)a[1]+=THREE.MathUtils.clamp(frames[i].hip,-.12,.12)*.35;p.push(...a);}
+    const j=tracks.findIndex(t=>t.name==='Hips.position');if(j>=0)tracks.splice(j,1);
+    tracks.push(new THREE.VectorKeyframeTrack('Hips.position',times,p));
+  }
+  clips[name]=new THREE.AnimationClip(name+'_cmu',duration,tracks);
+  clips[name].userData={source:source.source,start:source.start,end:source.end,feet:frames.map(f=>f.feet)};
+ }
+ // Lower-body support for crouched strikes. Keep original limb strike timing.
+ for(const [name,baseName] of [['crouch_punch','light_punch'],['crouch_kick','low_kick']]){
+   const c=clips[baseName].clone();c.name=name;
+   for(const tr of c.tracks){
+     if(!(tr.name.startsWith('Hips.')||tr.name.startsWith('LeftUpperLeg')||tr.name.startsWith('LeftLowerLeg')))continue;
+     const src=clips.crouch.tracks.find(t=>t.name===tr.name);if(!src)continue;
+     const n=src.getValueSize(),val=src.values.slice(0,n);tr.times=new Float32Array([0,c.duration]);tr.values=new Float32Array([...val,...val]);
+   }
+   clips[name]=c;
+ }
+ // Match both recovery endpoints to the actual retargeted clips (including CMU and rest offsets).
+ const rise=clips.getup, floor=clips.knockdown_ground, guard=clips.idle;
+ if(rise&&floor&&guard){
+  for(const tr of rise.tracks){
+   const start=floor.tracks.find(t=>t.name===tr.name),end=guard.tracks.find(t=>t.name===tr.name),n=tr.getValueSize();
+   if(start)tr.values.set(start.createInterpolant().evaluate(floor.duration),0);
+   if(end)tr.values.set(end.createInterpolant().evaluate(0),tr.values.length-n);
+  }
+ }
+ // Airborne victims land into the actual late-fall pose rather than snapping back to standing.
+ const down=clips.knockdown_ground, begin=.28, duration=.36;
+ if(down){
+  const tt=Array.from({length:23},(_,i)=>duration*i/22);
+  const tracks=down.tracks.map(t=>{const ip=t.createInterpolant(),v=[];for(const x of tt)v.push(...ip.evaluate(begin+x));return new t.constructor(t.name,tt,v);});
+  clips.air_knockdown_land=new THREE.AnimationClip("air_knockdown_land",duration,tracks);
+ }
+ return clips;
+}
+const wp=(b)=>b.getWorldPosition(new THREE.Vector3());
+function aim(b,child,target){
+ const a=wp(b),v=wp(child).sub(a).normalize(),w=target.clone().sub(a).normalize();
+ if(v.lengthSq()<.01||w.lengthSq()<.01)return;
+ const parent=b.parent.getWorldQuaternion(new THREE.Quaternion());
+ const current=b.getWorldQuaternion(new THREE.Quaternion());
+ const next=new THREE.Quaternion().setFromUnitVectors(v,w).multiply(current);
+ b.quaternion.copy(parent.invert().multiply(next).normalize());
+ b.updateMatrixWorld(true);
+}
+function solveLeg(f,s,anchor){
+ const hip=f.rig.bones[s+'UpperLeg'], knee=f.rig.bones[s+'LowerLeg'], foot=f.rig.bones[s+'Foot'];
+ const h=wp(hip),k=wp(knee),a=wp(foot);
+ const l1=h.distanceTo(k),l2=k.distanceTo(a);
+ const delta=anchor.clone().sub(h),rawLen=delta.length(),length=THREE.MathUtils.clamp(rawLen,.03,l1+l2-.005),axis=delta.normalize();
+ const target=h.clone().addScaledVector(axis,length);
+ let pole=k.clone().sub(h);pole.addScaledVector(axis,-pole.dot(axis));
+ if(pole.lengthSq()<.00001)pole.set(f.facing,0,0).addScaledVector(axis,-f.facing*axis.x);
+ pole.normalize();
+ const x=(l1*l1-l2*l2+length*length)/(2*length),y=Math.sqrt(Math.max(0,l1*l1-x*x));
+ const desiredKnee=h.clone().addScaledVector(axis,x).addScaledVector(pole,y);
+ aim(hip,knee,desiredKnee);aim(knee,foot,target);
+ const worldRest=f.rig.groundRest[s].q.clone().premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),f.facing*Math.PI/2));
+ const inv=foot.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+ foot.quaternion.copy(inv.multiply(worldRest).normalize());foot.updateMatrixWorld(true);
+ return wp(foot).distanceTo(anchor);
+}
+export function plantFeet(f,dt=1/60){
+ if(!f.rig.groundRest)return;
+ const state=f.actionState; f.plantError=0;
+ if(!f.grounded||['knockdown_ground','knockdown_air','getup','victory','hitstun','blockstun','dash','dodge'].includes(state)||(state==='attack'&&['SPECIAL','SILK_ZIP','AIR_KICK'].includes(f.moveKey))){f.plants={};f.plantGain=0;return;}
+ const root=f.rig.rootGroup;root.updateMatrixWorld(true);
+ if(!f.plants||f.plantFacing!==f.facing){f.plants={};f.plantFacing=f.facing;}f.plantState=state;
+ f.plantGain=Math.min(1,(f.plantGain??1)+dt/.09);
+ const gain=f.plantGain;
+ const walk=state==='walk_fwd'||state==='walk_back';
+ const action=f.actions[f.currentAnim], clip=action?.getClip(),phase=action?((action.time/clip.duration)%1):0;
+ let sides=['Left','Right'];
+ if(walk){
+  const cmu=clip?.userData?.feet;
+  if(cmu){const sample=cmu[Math.min(cmu.length-1,Math.floor(phase*(cmu.length-1)))];sides=[sample[0]<=sample[1]?'Left':'Right'];}
+  else sides=[phase<.5?'Left':'Right'];
+ }else if(state==='attack'&&['HK','LK','FRONT_KICK','CROUCH_KICK'].includes(f.moveKey))sides=['Left'];
+ for(const s of ['Left','Right']){
+  if(!sides.includes(s)){delete f.plants[s];continue;}
+  const foot=f.rig.bones[s+'Foot'],current=wp(foot);
+  let anchor=f.plants[s];
+  if(!anchor||Math.abs(anchor.x-f.x)>1.0){anchor=current.clone();anchor.y=f.rig.groundRest[s].height;f.plants[s]=anchor;}
+  const h=wp(f.rig.bones[s+"UpperLeg"]), k=wp(f.rig.bones[s+"LowerLeg"]);const reach=h.distanceTo(k)+k.distanceTo(current)-.008;
+  const horizontal=Math.hypot(h.x-anchor.x,h.z-anchor.z),vertical=h.y-anchor.y;
+  const maxY=Math.sqrt(Math.max(.04,reach*reach-horizontal*horizontal));
+  if(vertical>maxY){f.rig.bones.Hips.position.y-=gain*Math.min(.17,vertical-maxY+.002);root.updateMatrixWorld(true);}
+  // Fade the IK solution back in after get-up, hitstun and landing rather than snapping knees to anchors.
+  const joints=gain<1?[f.rig.bones[s+'UpperLeg'],f.rig.bones[s+'LowerLeg'],foot]:null;
+  const prior=joints?.map(b=>b.quaternion.clone());
+  const error=solveLeg(f,s,anchor);
+  if(joints){joints.forEach((b,i)=>b.quaternion.copy(prior[i].slerp(b.quaternion,gain)));root.updateMatrixWorld(true);}
+
+  f.plantError=Math.max(f.plantError||0,error);
+ }
+}

@@ -1,0 +1,801 @@
+// ============================================================================
+// DOOMED COMBAT v0.6 — UI Controller, Character Select, 8-Way Multi-Touch & Keyboard
+// ============================================================================
+
+import { HEROES, FACTIONS, PROTOTYPE_FALLBACK, ALL_FIGHTERS, FIGHTER_BY_ID, getSpecialForFighter, getFighterProfile } from "./fighters.js?v=combat-v3-polish2-20261227";
+import { STAGES, STAGE_BY_ID } from "./stages.js";
+import {KITS,FIGHTER_IDS} from "./combat_kits.js";
+import {icon,CONTROL_DESCS} from "./combat_icons.js";
+import { KombatEngine } from "./engine3d.js?v=combat-v3-polish2-20261227";
+import { sound } from "./audio.js";
+
+sound.installUnlockListeners();
+
+const screens = {
+  title: document.getElementById("screen-title"),
+  select: document.getElementById("screen-select"),
+  tower: document.getElementById("screen-tower"),
+  fight: document.getElementById("screen-fight"),
+};
+
+const state = {
+  mode: "versus", // versus | ladder | boss
+  activeSlot: 1,  // 1 = picking P1, 2 = picking P2
+  activeFaction: "ALL",
+  p1Id: "ironwolf",
+  p2Id: "prism_veil",
+  stageId: "iron_citadel",
+  ladderQueue: [],
+  ladderIndex: 0,
+  towerStats: { totalTime: 0, maxCombo: 0, kos: 0 },
+  survivalStreak: 0,
+  survivalHpRatio: 1.0,
+};
+
+const RECORDS_KEY = "doomed_combat_v3_preview_records";
+function loadRecords() {
+  try {
+    const raw = localStorage.getItem(RECORDS_KEY);
+    if (raw) return { wins: 0, bestStreak: 0, towerClears: 0, doomDefeats: 0, bestCombo: 0, ...JSON.parse(raw) };
+  } catch (_) {}
+  return { wins: 0, bestStreak: 0, towerClears: 0, doomDefeats: 0, bestCombo: 0 };
+}
+function saveRecords(r) {
+  try { localStorage.setItem(RECORDS_KEY, JSON.stringify(r)); } catch (_) {}
+}
+function getPlayerRank(r) {
+  if (r.doomDefeats >= 3 || r.towerClears >= 2) return "DOOMSLAYER";
+  if (r.towerClears >= 1 || r.wins >= 20) return "GRANDMASTER";
+  if (r.wins >= 10 || r.bestStreak >= 5) return "CHAMPION";
+  if (r.wins >= 5) return "CONTENDER";
+  if (r.wins >= 1) return "BRAWLER";
+  return "ROOKIE";
+}
+function renderRecordsBar() {
+  const el = document.getElementById("player-records-bar");
+  if (!el) return;
+  const r = loadRecords();
+  const rank = getPlayerRank(r);
+  el.innerHTML = '<span class="rec-rank">RANK: ' + rank + '</span><span class="rec-sep">|</span><span>WINS: ' + r.wins + '</span><span class="rec-sep">|</span><span>SURVIVAL BEST: ' + r.bestStreak + '</span><span class="rec-sep">|</span><span>TOWER CLEARS: ' + r.towerClears + '</span><span class="rec-sep">|</span><span>MAX COMBO: ' + r.bestCombo + '</span>';
+}
+
+const canvas = document.getElementById("kombat-canvas");
+const engine = new KombatEngine(canvas, {
+  onHudUpdate: updateHud,
+  onMatchEnd: showMatchEnd,
+});
+
+window.addEventListener("resize", () => engine.resize());
+window.addEventListener("orientationchange", () => setTimeout(() => engine.resize(), 120));
+
+function showScreen(name) {
+  Object.entries(screens).forEach(([k, el]) => {
+    el.classList.toggle("active", k === name);
+  });
+  if (name === "fight") engine.resize();
+  else { sound.playMenuMusic(); if (name === "title") renderRecordsBar(); }
+}
+
+// ============================================================================
+// STAGE PICKER & FACTION TABS
+// ============================================================================
+const stagePicker = document.getElementById("stage-picker");
+STAGES.forEach((st) => {
+  const opt = document.createElement("option");
+  opt.value = st.id;
+  opt.textContent = st.name;
+  stagePicker.appendChild(opt);
+});
+stagePicker.value = state.stageId;
+stagePicker.addEventListener("change", () => {
+  state.stageId = stagePicker.value;
+});
+
+const EXTENDED_FACTIONS = [{ id:"ALL", label:"ALL 4 APPROVED FIGHTERS"}];
+
+const factionTabsEl = document.getElementById("faction-tabs");
+function renderFactionTabs() {
+  factionTabsEl.innerHTML = "";
+  EXTENDED_FACTIONS.forEach((fac) => {
+    const btn = document.createElement("button");
+    btn.className = "faction-tab" + (state.activeFaction === fac.id ? " active" : "");
+    btn.textContent = fac.label;
+    btn.addEventListener("click", () => {
+      state.activeFaction = fac.id;
+      renderFactionTabs();
+      renderRoster();
+    });
+    factionTabsEl.appendChild(btn);
+  });
+}
+
+const rosterGridEl = document.getElementById("roster-grid");
+function renderRoster() {
+  rosterGridEl.innerHTML = "";
+  const list = ALL_FIGHTERS.filter(f=>FIGHTER_IDS.includes(f.id)&&(state.activeFaction==="ALL"||f.faction===state.activeFaction));
+
+  list.forEach((fighter) => {
+    const card = document.createElement("div");
+    card.className = "roster-card" +
+      (fighter.isBoss ? " boss-tile" : "") +
+      (fighter.id === state.p1Id ? " selected-p1" : "") +
+      (fighter.id === state.p2Id ? " selected-p2" : "");
+    card.dataset.id = fighter.id;
+
+    if (fighter.id === state.p1Id) {
+      const b = document.createElement("span");
+      b.className = "roster-badge"; b.textContent = "P1";
+      card.appendChild(b);
+    }
+    if (fighter.id === state.p2Id) {
+      const b = document.createElement("span");
+      b.className = "roster-badge p2"; b.textContent = "P2";
+      card.appendChild(b);
+    }
+    // v0.6.1: MK sticker removed — all 32/32 fighters are MK-animated, so portraits stay clear
+    if (fighter.isBoss && fighter.id !== state.p1Id) {
+      const b = document.createElement("span");
+      b.className = "roster-badge boss"; b.textContent = "BOSS";
+      card.appendChild(b);
+    }
+
+    const img = document.createElement("img");
+    img.src = fighter.portrait;
+    img.alt = fighter.name;
+    img.loading = "lazy";
+    card.appendChild(img);
+
+    const nm = document.createElement("div");
+    nm.className = "roster-card-name";
+    nm.textContent = fighter.name;
+    card.appendChild(nm);
+
+    card.addEventListener("click", () => {
+      sound.unlock();
+      if (state.activeSlot === 1) {
+        if (fighter.isBoss && !["versus", "training"].includes(state.mode)) return;
+        state.p1Id = fighter.id;
+        if (state.mode === "versus" || state.mode === "training") {
+          state.activeSlot = 2;
+        }
+      } else {
+        if (state.mode === "boss") return;
+        state.p2Id = fighter.id;
+      }
+      updateSelectPreview();
+      renderRoster();
+    });
+
+    rosterGridEl.appendChild(card);
+  });
+}
+
+function updateSelectPreview() {
+  const p1 = FIGHTER_BY_ID[state.p1Id] || FIGHTER_BY_ID.ironwolf
+  const p2 = FIGHTER_BY_ID[state.p2Id] || FIGHTER_BY_ID.prism_veil
+  const sp1 = getSpecialForFighter(p1);
+  const sp2 = getSpecialForFighter(p2);
+
+  document.getElementById("p1-preview-img").src = p1.portrait;
+  document.getElementById("p1-preview-name").textContent = p1.name;
+  document.getElementById("p1-preview-power").textContent = "SUPER: " + (KITS[p1.id]?.super[0]||sp1.label);
+  const pr1 = getFighterProfile(p1);
+  const s1El = document.getElementById("p1-preview-stats");
+  if (s1El) s1El.innerHTML = '<span class="arch-pill">' + pr1.archetype + '</span><span class="stat-chip">PWR<span class="stat-bar pwr"><i style="width:' + pr1.pwr + '%"></i></span></span><span class="stat-chip">SPD<span class="stat-bar spd"><i style="width:' + pr1.spd + '%"></i></span></span><span class="stat-chip">ARM<span class="stat-bar arm"><i style="width:' + pr1.arm + '%"></i></span></span>';
+
+  document.getElementById("p2-preview-img").src = p2.portrait;
+  document.getElementById("p2-preview-name").textContent = p2.name;
+  document.getElementById("p2-preview-power").textContent =
+    p2.isBoss ? "5 BOSS POWERS" : "SUPER: " + (KITS[p2.id]?.super[0]||sp2.label);
+  const pr2 = getFighterProfile(p2);
+  const s2El = document.getElementById("p2-preview-stats");
+  if (s2El) s2El.innerHTML = '<span class="stat-chip">PWR<span class="stat-bar pwr"><i style="width:' + pr2.pwr + '%"></i></span></span><span class="stat-chip">SPD<span class="stat-bar spd"><i style="width:' + pr2.spd + '%"></i></span></span><span class="stat-chip">ARM<span class="stat-bar arm"><i style="width:' + pr2.arm + '%"></i></span></span><span class="arch-pill">' + pr2.archetype + '</span>';
+
+  document.getElementById("slot-p1").classList.toggle("active-slot", state.activeSlot === 1);
+  document.getElementById("slot-p2").classList.toggle("active-slot", state.activeSlot === 2);
+
+  const stepEl = document.getElementById("select-step-title");
+  if (state.mode === "boss") {
+    stepEl.textContent = "PICK YOUR CHAMPION TO FACE LORD DOOM";
+  } else if (state.mode === "ladder") {
+    stepEl.textContent = "PICK YOUR FIGHTER FOR THE 5-MATCH LADDER";
+  } else {
+    stepEl.textContent = state.activeSlot === 1 ? "STEP 1: PICK YOUR FIGHTER" : "STEP 2: PICK OPPONENT OR RANDOM";
+  }
+}
+
+document.getElementById("slot-p1").addEventListener("click", () => {
+  state.activeSlot = 1;
+  updateSelectPreview();
+});
+document.getElementById("slot-p2").addEventListener("click", () => {
+  if (state.mode === "versus" || state.mode === "training") {
+    state.activeSlot = 2;
+    updateSelectPreview();
+  }
+});
+
+document.getElementById("btn-random-opponent").addEventListener("click", () => {
+  sound.unlock();
+  if (state.mode === "boss") return;
+  const pool = HEROES.filter((h) => FIGHTER_IDS.includes(h.id)&&h.id !== state.p1Id);
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  state.p2Id = pick.id;
+  updateSelectPreview();
+  renderRoster();
+});
+
+// ============================================================================
+// MODE NAVIGATION
+// ============================================================================
+function openSelect(mode) {
+  sound.unlock();
+  state.mode = mode;
+  state.activeSlot = 1;
+  state.activeFaction = "ALL";
+
+  const labelEl = document.getElementById("select-mode-label");
+  const randBtn = document.getElementById("btn-random-opponent");
+
+  if (mode === "boss") {
+    labelEl.textContent = "BOSS CHALLENGE";
+    state.p2Id = PROTOTYPE_FALLBACK.id;
+    state.stageId = "iron_citadel";
+    randBtn.classList.add("hidden");
+  } else if (mode === "ladder") {
+    labelEl.textContent = "ARCADE TOWER (6 MATCHES)";
+    const shuffled = [...HEROES].filter((h) => h.id !== state.p1Id).sort(() => Math.random() - 0.5);
+    state.ladderQueue = [...shuffled.slice(0, 5).map((h) => h.id), PROTOTYPE_FALLBACK.id];
+    state.ladderIndex = 0;
+    state.towerStats = { totalTime: 0, maxCombo: 0, kos: 0 };
+    state.p2Id = state.ladderQueue[0];
+    randBtn.classList.add("hidden");
+  } else if (mode === "survival") {
+    labelEl.textContent = "SURVIVAL MODE";
+    const pool = HEROES.filter((h) => FIGHTER_IDS.includes(h.id)&&h.id !== state.p1Id);
+    state.p2Id = pool[Math.floor(Math.random() * pool.length)].id;
+    state.survivalStreak = 0;
+    state.survivalHpRatio = 1.0;
+    randBtn.classList.add("hidden");
+  } else if (mode === "training") {
+    labelEl.textContent = "TRAINING MODE";
+    if (state.p2Id === state.p1Id) state.p2Id = FIGHTER_IDS.find(x=>x!==state.p1Id);
+    randBtn.classList.remove("hidden");
+  } else {
+    labelEl.textContent = "VERSUS";
+    if (state.p2Id === state.p1Id) state.p2Id = FIGHTER_IDS.find(x=>x!==state.p1Id);
+    randBtn.classList.remove("hidden");
+  }
+
+  stagePicker.value = state.stageId;
+  renderFactionTabs();
+  updateSelectPreview();
+  renderRoster();
+  showScreen("select");
+}
+
+document.getElementById("btn-select-back").addEventListener("click", () => showScreen("title"));
+
+function renderTowerScreen() {
+  const p1 = FIGHTER_BY_ID[state.p1Id] || FIGHTER_BY_ID.ironwolf
+  const pr = getFighterProfile(p1);
+  document.getElementById("tower-progress-badge").textContent = "MATCH " + (state.ladderIndex + 1) + " / " + state.ladderQueue.length;
+  document.getElementById("tower-player-card").innerHTML =
+    '<img src="' + p1.portrait + '" alt="' + p1.name + '" />' +
+    '<div style="font-size:10px;font-weight:900;color:#00e5ff;">CHALLENGER • ' + pr.archetype + '</div>' +
+    '<div style="font-size:15px;font-weight:900;color:#fff;">' + p1.name + '</div>' +
+    '<div style="font-size:10px;color:#ffcf33;font-weight:800;">SPECIAL: ' + getSpecialForFighter(p1).label + '</div>' +
+    '<div style="font-size:10px;color:#9aa7bf;margin-top:4px;">WINS: ' + state.ladderIndex + ' • MAX COMBO: ' + state.towerStats.maxCombo + '</div>';
+  const rungsEl = document.getElementById("tower-rungs");
+  rungsEl.innerHTML = "";
+  state.ladderQueue.forEach((fid, idx) => {
+    const opp = FIGHTER_BY_ID[fid] || PROTOTYPE_FALLBACK;
+    const isCleared = idx < state.ladderIndex;
+    const isCurrent = idx === state.ladderIndex;
+    const div = document.createElement("div");
+    div.className = "tower-rung" + (isCleared ? " cleared" : "") + (isCurrent ? " current" : "") + (opp.isBoss ? " boss" : "");
+    div.innerHTML =
+      '<img src="' + opp.portrait + '" alt="' + opp.name + '" />' +
+      '<div class="rung-meta">' +
+      '<div class="rung-num">' + (opp.isBoss ? "FINAL BOSS • RUNG 6" : "RUNG " + (idx + 1)) + '</div>' +
+      '<div class="rung-name">' + opp.name + '</div>' +
+      '<div class="rung-status">' + (isCleared ? "✓ DEFEATED" : (isCurrent ? "▶ NEXT OPPONENT" : "LOCKED")) + '</div>' +
+      '</div>';
+    rungsEl.appendChild(div);
+  });
+  showScreen("tower");
+}
+
+document.getElementById("btn-tower-back").addEventListener("click", () => showScreen("select"));
+document.getElementById("btn-tower-fight").addEventListener("click", launchCurrentFight);
+
+function launchCurrentFight() {
+  sound.unlock();
+  const p1 = FIGHTER_BY_ID[state.p1Id] || FIGHTER_BY_ID.ironwolf
+  const p2 = FIGHTER_BY_ID[state.p2Id] || FIGHTER_BY_ID.prism_veil
+  const stage = STAGE_BY_ID[p2.isBoss ? "iron_citadel" : state.stageId] || STAGES[0];
+
+  document.getElementById("hud-p1-portrait").src = p1.portrait;
+  document.getElementById("hud-p1-name").textContent = p1.name;
+  document.getElementById("hud-p2-portrait").src = p2.portrait;
+  document.getElementById("hud-p2-name").textContent = p2.name;
+  configureV3Icons(p1.id);
+  document.getElementById("match-end-modal").classList.add("hidden");
+  document.getElementById("pause-modal").classList.add("hidden");
+  document.getElementById("movelist-modal").classList.add("hidden");
+
+  const survEl = document.getElementById("survival-badge");
+  const trEl = document.getElementById("training-bar");
+  const rec = loadRecords();
+  if (state.mode === "survival") {
+    survEl.textContent = "SURVIVAL STREAK: " + state.survivalStreak + " • BEST: " + rec.bestStreak;
+    survEl.classList.remove("hidden");
+  } else {
+    survEl.classList.add("hidden");
+  }
+  trEl.classList.toggle("hidden", state.mode !== "training");
+
+  showScreen("fight");
+  engine.resize();
+  engine.startMatch(p1, p2, stage, state.difficulty, {
+    training: state.mode === "training",
+    carryHpRatio: state.mode === "survival" ? state.survivalHpRatio : null,
+  }).catch(err => {
+    console.error(err);
+    engine.stop();
+    engine._showBanner("MODEL LOAD FAILED", err.message || "Reload and try again", "#ff3a5c", 0);
+  });
+}
+
+document.getElementById("btn-start-fight").addEventListener("click", () => {
+  if (state.mode === "ladder") {
+    const shuffled = [...HEROES].filter((h) => h.id !== state.p1Id).sort(() => Math.random() - 0.5);
+    state.ladderQueue = [...shuffled.slice(0, 5).map((h) => h.id), PROTOTYPE_FALLBACK.id];
+    state.ladderIndex = 0;
+    state.towerStats = { totalTime: 0, maxCombo: 0, kos: 0 };
+    state.p2Id = state.ladderQueue[0];
+    renderTowerScreen();
+  } else {
+    launchCurrentFight();
+  }
+});
+
+// ============================================================================
+// HUD & MATCH END
+// ============================================================================
+function updateHud(h) {
+  const percent = (hp,max) => Math.min(100,Math.max(0, hp / Math.max(1,max) * 100));
+  const p1Pct = percent(h.p1Hp,h.p1MaxHp);
+  document.getElementById("hud-p1-hp").style.width = p1Pct + "%";
+  document.querySelector(".hud-p1")?.classList.toggle("rage-active", p1Pct > 0 && p1Pct <= 28);
+  document.getElementById("hud-p1-hp-drain").style.width = percent(h.p1DisplayHp,h.p1MaxHp) + "%";
+  const hm1 = document.getElementById("hud-p1-meter");
+  hm1.style.width = Math.min(100, h.p1Meter) + "%";
+  hm1.classList.toggle("super-ready", h.p1Meter >= 100);
+
+  const p2Pct = percent(h.p2Hp,h.p2MaxHp);
+  document.getElementById("hud-p2-hp").style.width = p2Pct + "%";
+  document.querySelector(".hud-p2")?.classList.toggle("rage-active", p2Pct > 0 && p2Pct <= 28);
+  document.getElementById("hud-p2-hp-drain").style.width = percent(h.p2DisplayHp,h.p2MaxHp) + "%";
+  const hm2 = document.getElementById("hud-p2-meter");
+  hm2.style.width = Math.min(100, h.p2Meter) + "%";
+  hm2.classList.toggle("super-ready", h.p2Meter >= 100);
+
+  document.getElementById("hud-round").textContent = "R" + h.round;
+  document.getElementById("hud-timer").textContent = String(h.timer).padStart(2, "0");
+
+  const p1Orbs = document.querySelectorAll("#hud-p1-orbs .orb");
+  p1Orbs.forEach((o, i) => o.classList.toggle("won", i < h.p1Wins));
+  const p2Orbs = document.querySelectorAll("#hud-p2-orbs .orb");
+  p2Orbs.forEach((o, i) => o.classList.toggle("won", i < h.p2Wins));
+
+  updateV3Cooldowns(h);
+  const spBtn = document.getElementById("btn-special");
+  spBtn.classList.toggle("ready", !!h.specialReady);
+
+  const c1 = document.getElementById("combo-p1");
+  if (h.p1Combo >= 2) {
+    c1.classList.remove("hidden");
+    document.getElementById("combo-p1-num").textContent = h.p1Combo + " HITS!";
+    document.getElementById("combo-p1-name").textContent = h.p1ComboName || "KOMBO CHAIN";
+  } else {
+    c1.classList.add("hidden");
+  }
+
+  const c2 = document.getElementById("combo-p2");
+  if (h.p2Combo >= 2) {
+    c2.classList.remove("hidden");
+    document.getElementById("combo-p2-num").textContent = h.p2Combo + " HITS!";
+  } else {
+    c2.classList.add("hidden");
+  }
+}
+
+function showMatchEnd(res) {
+  const modal = document.getElementById("match-end-modal");
+  const winner = res.winnerSide === 1 ? FIGHTER_BY_ID[state.p1Id] : FIGHTER_BY_ID[state.p2Id];
+  const prof = getFighterProfile(winner);
+  const rec = loadRecords();
+
+  if (res.maxCombo && res.maxCombo > rec.bestCombo) rec.bestCombo = res.maxCombo;
+  if (res.winnerSide === 1) {
+    rec.wins++;
+    if (res.wasBoss) rec.doomDefeats++;
+    if (state.mode === "ladder") {
+      state.towerStats.totalTime += (res.matchTimeSec || 0);
+      state.towerStats.maxCombo = Math.max(state.towerStats.maxCombo, res.maxCombo || 0);
+      state.towerStats.kos += res.p1Wins || 2;
+      if (state.ladderIndex + 1 >= state.ladderQueue.length) rec.towerClears++;
+    } else if (state.mode === "survival") {
+      state.survivalStreak++;
+      if (state.survivalStreak > rec.bestStreak) rec.bestStreak = state.survivalStreak;
+      state.survivalHpRatio = Math.min(1.0, (res.p1HpRatio || 0.5) + 0.35);
+    }
+  } else if (state.mode === "survival") {
+    state.survivalStreak = 0;
+    state.survivalHpRatio = 1.0;
+  }
+  saveRecords(rec);
+
+  const isGrandChamp = state.mode === "ladder" && res.winnerSide === 1 && state.ladderIndex + 1 >= state.ladderQueue.length;
+  document.getElementById("modal-title").textContent = isGrandChamp ? ("GRAND CHAMPION: " + winner.name + "!") : (winner.name + " WINS!");
+  document.getElementById("modal-subtitle").textContent =
+    isGrandChamp ? "DOOMED COMBAT 3D • ARCADE TOWER CONQUERED!"
+    : (res.winnerSide === 1 && res.wasBoss ? "LORD DOOM DEFEATED!"
+    : (state.mode === "survival" && res.winnerSide === 1 ? ("SURVIVAL STREAK: " + state.survivalStreak + " (+35% HP)") : "COMBAT COMPLETE"));
+  document.getElementById("modal-quote").textContent = '"' + prof.quote + '"';
+  document.getElementById("modal-winner-img").src = winner.portrait;
+  document.getElementById("modal-score").textContent = res.p1Wins + " — " + res.p2Wins;
+
+  const extraEl = document.getElementById("modal-extra-stats");
+  if (isGrandChamp) {
+    extraEl.textContent = "TOWER TIME: " + state.towerStats.totalTime + "s • MAX COMBO: " + state.towerStats.maxCombo + " • KOs: " + state.towerStats.kos + " • CLEARS: " + rec.towerClears;
+    extraEl.classList.remove("hidden");
+  } else if (state.mode === "survival") {
+    extraEl.textContent = "STREAK: " + state.survivalStreak + " • BEST SURVIVAL STREAK: " + rec.bestStreak;
+    extraEl.classList.remove("hidden");
+  } else {
+    extraEl.classList.add("hidden");
+  }
+
+  const nextBtn = document.getElementById("btn-next-ladder");
+  const hasNextLadder = state.mode === "ladder" && res.winnerSide === 1 && state.ladderIndex + 1 < state.ladderQueue.length;
+  nextBtn.classList.toggle("hidden", !hasNextLadder);
+  const survBtn = document.getElementById("btn-next-survival");
+  survBtn.classList.toggle("hidden", !(state.mode === "survival" && res.winnerSide === 1));
+  modal.classList.remove("hidden");
+}
+
+document.getElementById("btn-rematch").addEventListener("click", launchCurrentFight);
+document.getElementById("btn-next-ladder").addEventListener("click", () => {
+  state.ladderIndex++;
+  state.p2Id = state.ladderQueue[state.ladderIndex];
+  const st = state.p2Id === "lord_doom" ? STAGES[0] : STAGES[(state.ladderIndex + 1) % STAGES.length];
+  state.stageId = st.id;
+  document.getElementById("match-end-modal").classList.add("hidden");
+  engine.stop();
+  renderTowerScreen();
+});
+document.getElementById("btn-next-survival").addEventListener("click", () => {
+  const pool = HEROES.filter((h) => h.id !== state.p1Id && h.id !== state.p2Id);
+  state.p2Id = pool[Math.floor(Math.random() * pool.length)].id;
+  state.stageId = STAGES[Math.floor(Math.random() * STAGES.length)].id;
+  launchCurrentFight();
+});
+document.getElementById("btn-back-select").addEventListener("click", () => {
+  engine.stop();
+  document.getElementById("match-end-modal").classList.add("hidden");
+  showScreen("select");
+});
+function openPauseMenu() {
+  engine.setPaused(true);
+  document.getElementById("btn-pause-sound").textContent = sound.muted ? "SOUND: OFF" : "SOUND: ON";
+  document.getElementById("pause-modal").classList.remove("hidden");
+}
+function closePauseMenu() {
+  document.getElementById("pause-modal").classList.add("hidden");
+  document.getElementById("movelist-modal").classList.add("hidden");
+  engine.setPaused(false);
+}
+function openMoveList() {
+  engine.setPaused(true);
+  const p1 = FIGHTER_BY_ID[state.p1Id] || FIGHTER_BY_ID.ironwolf
+  const sp = getSpecialForFighter(p1);
+  const pr = getFighterProfile(p1);
+  document.getElementById("movelist-fighter-title").textContent = p1.name + " — " + pr.archetype;
+  const kit=KITS[p1.id];
+  document.getElementById("movelist-content").innerHTML=
+   '<div class="ml-box"><h4>CONTROLS</h4>'+Object.values(CONTROL_DESCS).map(([k,v,n,key])=>'<div class="ml-row"><span class="mini-icon">'+icon(k,v)+n+'</span><span class="ml-cmd">'+key+'</span></div>').join("")+'<div class="ml-row"><span>Diagonal jump</span><span class="ml-cmd">NW/NE or W+A/D</span></div><div class="ml-row"><span>Guard</span><span class="ml-cmd">SHIFT</span></div></div>'+
+   '<div class="ml-box"><h4>'+p1.name+' POWERS</h4>'+kit.powers.map(([cmd,label,kind,cd],i)=>'<div class="ml-row"><span class="mini-icon">'+icon(kind)+label+'</span><span class="ml-cmd">'+(i+1)+' • '+cd+'s</span></div>').join("")+
+   kit.combos.map(([name],i)=>'<div class="ml-row"><span class="mini-icon">'+icon(i?"combo2":"combo")+name+'</span><span class="ml-cmd">'+(i+5)+'</span></div>').join("")+'<div class="ml-row"><span class="mini-icon">'+icon("burst")+kit.super[0]+'</span><span class="ml-cmd">SPACE • 100%</span></div><p>'+kit.passive+'</p></div>';
+  document.getElementById("pause-modal").classList.add("hidden");
+  document.getElementById("movelist-modal").classList.remove("hidden");
+}
+
+document.getElementById("btn-quit-fight").addEventListener("click", openPauseMenu);
+document.getElementById("btn-pause-resume").addEventListener("click", closePauseMenu);
+document.getElementById("btn-pause-moves").addEventListener("click", openMoveList);
+document.getElementById("btn-movelist-close").addEventListener("click", closePauseMenu);
+document.getElementById("btn-pause-restart").addEventListener("click", launchCurrentFight);
+document.getElementById("btn-pause-select").addEventListener("click", () => {
+  closePauseMenu(); engine.stop(); showScreen("select");
+});
+document.getElementById("btn-pause-title").addEventListener("click", () => {
+  closePauseMenu(); engine.stop(); showScreen("title");
+});
+document.getElementById("btn-pause-sound").addEventListener("click", (e) => {
+  sound.unlock();
+  const muted = sound.toggleMute();
+  e.currentTarget.textContent = muted ? "SOUND: OFF" : "SOUND: ON";
+  const topMute = document.getElementById("btn-mute");
+  if (topMute) { topMute.innerHTML = muted ? '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>' : '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>'; topMute.classList.toggle("muted", muted); }
+});
+
+document.querySelectorAll("#training-bar .tr-btn[data-dummy]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll("#training-bar .tr-btn[data-dummy]").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    engine.setTrainingDummy(btn.dataset.dummy);
+  });
+});
+document.getElementById("btn-tr-meter").addEventListener("click", () => engine.refillTrainingMeter());
+document.getElementById("btn-tr-moves").addEventListener("click", openMoveList);
+
+renderRecordsBar();
+document.getElementById("btn-mute").addEventListener("click", (e) => {
+  sound.unlock();
+  const muted = sound.toggleMute();
+  e.currentTarget.innerHTML = muted ? '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>' : '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+  e.currentTarget.classList.toggle("muted", muted);
+  e.currentTarget.setAttribute("aria-pressed", muted ? "true" : "false");
+});
+
+// ============================================================================
+// MULTI-TOUCH CONTROLS: JOYSTICK + LEFT LEG ZONES + RIGHT HAND ZONES + SPECIAL + BLOCK
+// ============================================================================
+const joyBase = document.getElementById("joystick-base");
+const joyKnob = document.getElementById("joystick-knob");
+const joyGlow = document.getElementById("joy-sector-glow");
+const joyArrows = Array.from(joyBase.querySelectorAll(".joy-arrow"));
+let joyPointerId = null;
+let lastFlickDir = 0;
+let lastFlickTime = 0;
+let prevHorizSector = 0;
+
+// 8-way sector helper: maps normalized (nx, ny) -> { dir, deg } or null inside 18% deadzone
+function getJoySector(nx, ny) {
+  const mag = Math.hypot(nx, ny);
+  if (mag < 0.18) return null;
+  const deg = Math.atan2(ny, nx) * (180 / Math.PI); // -180..180, 0 = Right, -90 = Up
+  if (deg >= -22.5 && deg < 22.5) return { dir: "E", cssRot: 90 };
+  if (deg >= -67.5 && deg < -22.5) return { dir: "NE", cssRot: 45 };
+  if (deg >= -112.5 && deg < -67.5) return { dir: "N", cssRot: 0 };
+  if (deg >= -157.5 && deg < -112.5) return { dir: "NW", cssRot: 315 };
+  if (deg >= 157.5 || deg < -157.5) return { dir: "W", cssRot: 270 };
+  if (deg >= 112.5 && deg < 157.5) return { dir: "SW", cssRot: 225 };
+  if (deg >= 67.5 && deg < 112.5) return { dir: "S", cssRot: 180 };
+  return { dir: "SE", cssRot: 135 };
+}
+
+function updateJoyVisuals(nx, ny) {
+  const sec = getJoySector(nx, ny);
+  if (!sec) {
+    if (joyGlow) joyGlow.classList.remove("active");
+    joyArrows.forEach((a) => a.classList.remove("active"));
+    prevHorizSector = 0;
+    return;
+  }
+  if (joyGlow) {
+    joyGlow.classList.add("active");
+    joyGlow.style.transform = "rotate(" + sec.cssRot + "deg)";
+  }
+  joyArrows.forEach((a) => a.classList.toggle("active", a.dataset.dir === sec.dir));
+
+  // Double-flick E or W on the joystick triggers a crisp MK dash
+  const horiz = sec.dir === "E" ? 1 : (sec.dir === "W" ? -1 : 0);
+  if (horiz !== 0 && prevHorizSector === 0) {
+    const now = performance.now();
+    if (horiz === lastFlickDir && (now - lastFlickTime) < 280) {
+      engine.triggerDash(horiz);
+      lastFlickDir = 0;
+    } else {
+      lastFlickDir = horiz;
+      lastFlickTime = now;
+    }
+  }
+  prevHorizSector = horiz;
+}
+
+function getJoyMaxR() {
+  const rect = joyBase.getBoundingClientRect();
+  return Math.max(26, (rect.width || 96) * 0.36);
+}
+
+function updateJoystickFromClient(clientX, clientY) {
+  const rect = joyBase.getBoundingClientRect();
+  const cx = rect.left + rect.width * 0.5;
+  const cy = rect.top + rect.height * 0.5;
+  const maxR = getJoyMaxR();
+  let dx = clientX - cx;
+  let dy = clientY - cy;
+  const dist = Math.hypot(dx, dy);
+  if (dist > maxR) {
+    dx = (dx / dist) * maxR;
+    dy = (dy / dist) * maxR;
+  }
+  const nx = dx / maxR;
+  const ny = dy / maxR;
+  joyKnob.style.transform = "translate(" + dx + "px, " + dy + "px)";
+  engine.setJoystick(nx, ny);
+  updateJoyVisuals(nx, ny);
+}
+
+function resetJoystick() {
+  joyPointerId = null;
+  joyKnob.style.transform = "translate(0px, 0px)";
+  engine.setJoystick(0, 0);
+  updateJoyVisuals(0, 0);
+}
+
+joyBase.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  sound.unlock();
+  joyPointerId = e.pointerId;
+  joyBase.setPointerCapture(e.pointerId);
+  updateJoystickFromClient(e.clientX, e.clientY);
+});
+joyBase.addEventListener("pointermove", (e) => {
+  if (e.pointerId !== joyPointerId) return;
+  e.preventDefault();
+  updateJoystickFromClient(e.clientX, e.clientY);
+});
+joyBase.addEventListener("pointerup", (e) => {
+  if (e.pointerId === joyPointerId) resetJoystick();
+});
+joyBase.addEventListener("pointercancel", (e) => {
+  if (e.pointerId === joyPointerId) resetJoystick();
+});
+
+// V3 icon-only mobile attack pad; names and key bindings remain discoverable in title/ARIA and move list.
+const controls=document.querySelector(".right-controls-grid");
+const normalButtons=[...controls.querySelectorAll(".attack-zone")];
+for(const b of normalButtons){const [kind,variant,label,key]=CONTROL_DESCS[b.dataset.cmd];b.innerHTML=icon(kind,variant);b.title=label+" ("+key+")";b.setAttribute("aria-label",b.title);}
+for(const [id,kind,label] of [["btn-block","shield","Guard (Shift)"],["btn-special","burst","Super (Space)"]]){
+ const b=document.getElementById(id);b.innerHTML=icon(kind);b.title=label;b.setAttribute("aria-label",label);
+}
+for(let i=1;i<=4;i++){const b=document.createElement("button");b.className="attack-zone power-zone";b.dataset.cmd="POWER"+i;b.id="power-"+i;b.innerHTML=icon("burst");controls.appendChild(b);}
+for(let i=1;i<=2;i++){const b=document.createElement("button");b.className="attack-zone combo-zone";b.dataset.cmd="COMBO"+i;b.id="combo-"+i;b.innerHTML=icon(i===1?"combo":"combo2");controls.appendChild(b);}
+for(const id of ["zone-light-punch","zone-heavy-punch","zone-high-kick","zone-low-kick","power-1","power-2","power-3","power-4","btn-block","combo-1","combo-2","btn-special"])controls.appendChild(document.getElementById(id));
+function configureV3Icons(id){
+ const kit=KITS[id];if(!kit)return;
+ for(let i=0;i<4;i++){const b=document.getElementById("power-"+(i+1));if(!b)continue;const [cmd,label,kind,cd]=kit.powers[i];b.dataset.cooldown=cmd;b.dataset.cdMax=cd;b.innerHTML=icon(kind);b.title=label+" ("+(i+1)+")";b.setAttribute("aria-label",b.title);b.style.setProperty("--accent",kit.color);}
+ for(let i=0;i<2;i++){const b=document.getElementById("combo-"+(i+1));b.dataset.cooldown="COMBO"+(i+1);b.dataset.cdMax=2.25;b.title=kit.combos[i][0]+" ("+(i+5)+")";b.setAttribute("aria-label",b.title);}
+ const b=document.getElementById("btn-special");b.title=kit.super[0]+" (Space)";b.setAttribute("aria-label",b.title);b.style.setProperty("--accent",kit.color);
+}
+function updateV3Cooldowns(h){
+ for(const b of controls.querySelectorAll("[data-cooldown]")){const t=h.p1Cooldowns?.[b.dataset.cooldown]||0;b.style.setProperty("--cooldown",Math.min(100,100*t/Number(b.dataset.cdMax||1))+"%");b.classList.toggle("cooling",t>.03);}
+}
+configureV3Icons(state.p1Id);
+
+// Left Leg Attack Zones & Right Hand Attack Zones
+document.querySelectorAll(".attack-zone").forEach((btn) => {
+  const cmd = btn.dataset.cmd;
+  btn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    sound.unlock();
+    btn.classList.add("pressed");
+    engine.queueAttack(cmd);
+  });
+  const release = () => btn.classList.remove("pressed");
+  btn.addEventListener("pointerup", release);
+  btn.addEventListener("pointerleave", release);
+  btn.addEventListener("pointercancel", release);
+});
+
+// Special Power button
+const specialBtn = document.getElementById("btn-special");
+specialBtn.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  sound.unlock();
+  specialBtn.classList.add("pressed");
+  engine.queueAttack("SPECIAL");
+});
+const releaseSpecial = () => specialBtn.classList.remove("pressed");
+specialBtn.addEventListener("pointerup", releaseSpecial);
+specialBtn.addEventListener("pointerleave", releaseSpecial);
+specialBtn.addEventListener("pointercancel", releaseSpecial);
+
+// Block button (hold)
+const blockBtn = document.getElementById("btn-block");
+blockBtn.addEventListener("pointerdown", (e) => {
+  e.preventDefault();
+  sound.unlock();
+  blockBtn.classList.add("pressed");
+  engine.setBlock(true);
+});
+const releaseBlock = () => {
+  blockBtn.classList.remove("pressed");
+  engine.setBlock(false);
+};
+blockBtn.addEventListener("pointerup", releaseBlock);
+blockBtn.addEventListener("pointerleave", releaseBlock);
+blockBtn.addEventListener("pointercancel", releaseBlock);
+
+// ============================================================================
+// KEYBOARD SUPPORT (FOR KEVIN'S MACBOOK AIR)
+// ============================================================================
+const keysDown = new Set();
+
+function syncKeyboardJoystick() {
+  if (joyPointerId !== null) return;
+  let x = 0;
+  let y = 0;
+  if (keysDown.has("KeyA") || keysDown.has("ArrowLeft")) x -= 1;
+  if (keysDown.has("KeyD") || keysDown.has("ArrowRight")) x += 1;
+  if (keysDown.has("KeyW") || keysDown.has("ArrowUp")) y -= 1;
+  if (keysDown.has("KeyS") || keysDown.has("ArrowDown")) y += 1;
+  engine.setJoystick(x, y);
+  const maxR = getJoyMaxR();
+  const mag = Math.hypot(x, y) || 1;
+  const kx = x !== 0 && y !== 0 ? (x / mag) * maxR : x * maxR;
+  const ky = x !== 0 && y !== 0 ? (y / mag) * maxR : y * maxR;
+  joyKnob.style.transform = "translate(" + kx + "px, " + ky + "px)";
+  updateJoyVisuals(x, y);
+}
+
+window.addEventListener("keydown", (e) => {
+  if (!screens.fight.classList.contains("active")) return;
+  if (e.repeat) return;
+  sound.unlock();
+  keysDown.add(e.code);
+
+  if(/^Digit[1-4]$/.test(e.code))engine.queueAttack("POWER"+e.code.slice(-1));
+  else if(e.code==="Digit5"||e.code==="Digit6")engine.queueAttack("COMBO"+(+e.code.slice(-1)-4));
+  else if(e.code==="KeyG") engine.queueAttack("DODGE");
+  else if(e.code==="KeyH") engine.queueAttack("HOOK");
+  else if(e.code==="KeyF") engine.queueAttack("FRONT_KICK");
+  else if (e.code === "KeyQ" || e.code === "KeyU") engine.queueAttack("HK");
+  else if (e.code === "KeyE" || e.code === "KeyJ") engine.queueAttack("LK");
+  else if (e.code === "KeyI" || e.code === "KeyK") engine.queueAttack("LP");
+  else if (e.code === "KeyO" || e.code === "KeyL") engine.queueAttack("HP");
+  else if (e.code === "Space" || e.code === "KeyP") { e.preventDefault(); engine.queueAttack("SPECIAL"); }
+  else if (e.code === "ShiftLeft" || e.code === "ShiftRight" || e.code === "Semicolon") engine.setBlock(true);
+  else if (e.code === "Escape") { engine.stop(); showScreen("select"); }
+
+  syncKeyboardJoystick();
+});
+
+window.addEventListener("keyup", (e) => {
+  keysDown.delete(e.code);
+  if (e.code === "ShiftLeft" || e.code === "ShiftRight" || e.code === "Semicolon") engine.setBlock(false);
+  syncKeyboardJoystick();
+});
+
+// Expose engine & sound on window for automated Playwright verification
+window.__doomedKombat = { engine, state, sound, launchCurrentFight, openSelect };
+window.__doomedCombat = window.__doomedKombat;
+
+
+// Difficulty toggle (EASY | NORMAL | HARD)
+document.querySelectorAll("#difficulty-toggle .diff-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    sound.unlock();
+    const diff = btn.dataset.diff || "normal";
+    state.difficulty = diff;
+    engine.setDifficulty(diff);
+    document.querySelectorAll("#difficulty-toggle .diff-btn").forEach((b) => {
+      b.classList.toggle("active", b === btn);
+    });
+  });
+});
+
+window.__dc = { engine, sound };
+
+// Separate opt-in pilot launch; normal title, music toggle, and menu retain their behavior.
+function launchPilot(swap=false,versus=false){
+ state.mode=versus?"versus":"training";state.p1Id=swap?"prism_veil":"ironwolf";state.p2Id=swap?"ironwolf":"prism_veil";state.stageId="iron_citadel";launchCurrentFight();
+}
+document.getElementById("btn-realism-pilot").addEventListener("click",()=>openSelect("training"));
+document.getElementById("btn-realism-swap").addEventListener("click",()=>openSelect("versus"));
+document.getElementById("btn-realism-versus").addEventListener("click",()=>launchPilot(false,true));
+for(const btn of document.querySelectorAll('[data-realism-move]'))btn.addEventListener("click",()=>engine.queueAttack(btn.dataset.realismMove));
