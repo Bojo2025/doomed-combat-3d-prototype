@@ -1299,7 +1299,7 @@ export class KombatEngine3D {
     const difficulty=this.difficulty;
     const cfg=difficulty==="hard"?{min:.19,max:.45,guard:.48,power:.76,combo:.34,super:.9,walk:1.02,react:.052,idleGuard:.24,recover:.12}:
       difficulty==="easy"?{min:.58,max:1.02,guard:.14,power:.22,combo:.075,super:.38,walk:.72,react:.18,idleGuard:.07,recover:.45}:
-      {min:.28,max:.65,guard:.33,power:.60,combo:.24,super:.82,walk:.98,react:.075,idleGuard:.17,recover:.20};
+      {min:.32,max:.73,guard:.28,power:.60,combo:.24,super:.82,walk:.98,react:.075,idleGuard:.17,recover:.245};
     if (!this._canAct(f)) {
       // Cool down while a move/recoil plays, but retain a readable post-move opening.
       f.aiCooldown=Math.max(cfg.recover,(f.aiCooldown||0)-dt*(difficulty==="easy"?.22:.78));
@@ -1323,7 +1323,7 @@ export class KombatEngine3D {
     if(f.aiIntent==="block")f.aiIntent="approach";
     if(f.aiCooldown<=0){
       f.aiCooldown=cfg.min+Math.random()*(cfg.max-cfg.min);f.aiIntent="approach";
-      const attempt=cmd=>{if(!this._startAttack(f,cmd))return false; f.aiIntent="approach";f.aiCooldown*=cmd==="SPECIAL"?1.25:1;return true;};
+      const attempt=cmd=>{if(!this._startAttack(f,cmd))return false; f.aiIntent="approach";f.aiCooldown*=cmd==="SPECIAL"?1.25:1;if(difficulty==="normal"&&(/^(POWER|COMBO)/.test(cmd)||cmd==="SPECIAL"))f.aiCooldown+=.08;return true;};
       const close=dist<1.36, mid=dist<4.8;
       if(close&&f.grounded&&Math.random()<cfg.idleGuard){
         f.aiGuardTimer=.18+Math.random()*.15;f.aiIntent="block";f.blocking=true;f.vx=0;f.actionState="block";this._playAnim(f,"block",.07);return;

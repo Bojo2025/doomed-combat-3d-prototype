@@ -1817,15 +1817,92 @@ html { -webkit-text-size-adjust: 100% !important; text-size-adjust: 100% !import
  #screen-title .title-buttons button{min-height:30px;padding:6px 7px!important;font-size:clamp(10px,1.7vw,12px)!important}
 }
 
-/* V6 ten-fighter picker and explicitly named, interactive power HUD. */
-#screen-select .roster-grid{grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:clamp(55px,10vh,88px);max-width:920px;gap:5px}
-#power-move-hud{position:absolute;z-index:14;left:50%;transform:translateX(-50%);bottom:clamp(106px,23vh,248px);display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;width:min(92vw,990px);pointer-events:auto}
+/* V7.1: all twelve fighters in two rows; mobile uses the existing icon pad. */
+#screen-select .roster-grid{grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:clamp(55px,10vh,88px);max-width:1060px;gap:5px}
+#power-move-hud{display:none;position:absolute;z-index:14;left:50%;transform:translateX(-50%);bottom:max(6px,env(safe-area-inset-bottom));grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;width:min(95vw,990px);pointer-events:auto}
 #power-move-hud button{position:relative;display:grid;grid-template-columns:auto 1fr;align-items:center;gap:4px;padding:6px 7px;color:#e8f5ff;background:#111e30d9;border:1px solid var(--accent,#9eb5ce);border-radius:8px;text-align:left;font:600 clamp(10px,1.1vw,13px)/1.15 system-ui;min-height:36px;white-space:normal;touch-action:none}
 #power-move-hud button kbd{font-size:10px;padding:3px;border-radius:3px;background:#ffffff22;color:#fff;grid-row:1/3}#power-move-hud button small{font-size:9px;color:#8ee8bf;letter-spacing:.06em}#power-move-hud button.cooling small{color:#f3b578}#power-move-hud button.current{box-shadow:0 0 12px var(--accent);background:#233f55}#power-move-hud button.cooling{opacity:.65}
-@media(min-width:901px){#power-move-hud{bottom:8px;width:min(52vw,760px);left:10px;transform:none;grid-template-columns:repeat(4,minmax(0,1fr))}#power-move-hud button{min-height:40px}}
-@media(max-width:900px){#power-move-hud{bottom:clamp(112px,26vh,180px);gap:3px}#power-move-hud button{font-size:9px;padding:3px;min-height:27px}#power-move-hud button kbd{font-size:8px}#power-move-hud button small{font-size:8px}}
-@media(max-width:550px) and (orientation:portrait){#power-move-hud{grid-template-columns:repeat(4,minmax(0,1fr))}}
-@media(min-width:901px){#power-move-hud{left:clamp(140px,16vw,240px);width:min(49vw,740px);bottom:10px;transform:none}}
+@media(min-width:901px) and (min-height:471px) and (pointer:fine){
+ #power-move-hud{display:grid}
+ #power-move-hud button{min-height:40px}
+}
+@media(hover:hover) and (pointer:fine){
+ #touch-overlay{display:none}
+ #screen-fight.touch-mode #touch-overlay{display:block}
+}
+#screen-fight.touch-mode #power-move-hud{display:none}
+#btn-hud-moves{display:none}
+#btn-pause-touch{display:none}
+@media(hover:hover) and (pointer:fine){#btn-pause-touch{display:block}}
+@media(max-width:900px), (pointer:coarse), (max-height:470px) and (orientation:landscape){
+ #power-move-hud{display:none}
+ #btn-hud-moves{display:inline-flex;align-items:center;justify-content:center;width:auto;padding:2px 5px;font-size:8px;line-height:1;white-space:nowrap}
+}
+@media(max-width:550px) and (orientation:portrait){
+ #screen-select .roster-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-height:470px) and (orientation:landscape){
+ /* Use the full viewport for the two roster rows and both stat panels. */
+ #screen-select.active{gap:3px;padding:max(3px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-right)) max(3px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}
+ #screen-select .select-header{min-height:30px;gap:5px;padding:3px 5px;flex-wrap:nowrap}
+ #screen-select .select-title-wrap{gap:5px}
+ #screen-select .select-mode-badge{font-size:9px;letter-spacing:.4px;padding:3px 5px}
+ #screen-select .approved-roster-label{font-size:9px;letter-spacing:.025em;white-space:nowrap}
+ #screen-select .select-diff-wrap{padding:1px 3px}
+ #screen-select .diff-btn{padding:3px 5px;font-size:9px}
+ #screen-select .select-stage-wrap label{display:none}
+ #screen-select #stage-picker{max-width:119px;font-size:10px}
+ #screen-select .faction-tabs{display:none} /* redundant single ALL tab, header retains count */
+ #screen-select .roster-grid{grid-template-columns:repeat(6,minmax(0,1fr));grid-auto-rows:clamp(53px,16vh,73px);gap:4px;padding:3px 2px;width:100%;max-width:100%;flex:0 0 auto}
+ #screen-select .roster-card-name{font-size:9px;padding:7px 2px 2px}
+ #screen-select .matchup-bar{min-height:0!important;flex:1 1 0;padding:5px!important;gap:5px;grid-template-columns:minmax(0,1fr) minmax(72px,auto) minmax(0,1fr)}
+ #screen-select .fighter-slot{flex-direction:row;align-items:center;gap:5px;padding:4px!important;min-height:0}
+ #screen-select .fighter-slot img{width:clamp(64px,21vh,100px);height:auto}
+ #screen-select .slot-info,#screen-select .slot-info.right-align{flex:1 1 0;min-width:0;width:auto}
+ #screen-select .slot-tag{font-size:9px}
+ #screen-select .slot-name{font-size:clamp(13px,3.6vh,18px);margin:2px 0}
+ #screen-select .slot-power{font-size:10px}
+ #screen-select .slot-stats,#screen-select .slot-stats.right{gap:3px;margin:4px auto 0;font-size:9px}
+ #screen-select .arch-pill{font-size:9px;padding:2px 4px}
+ #screen-select .stat-chip{gap:2px}
+ #screen-select .stat-bar{height:4px}
+ #screen-select .vs-center{gap:5px}
+ #screen-select .vs-actions{gap:4px}
+ #screen-select .vs-badge{font-size:21px}
+ #screen-select .btn-random,#screen-select .btn-fight{padding:5px 7px;font-size:10px}
+ /* Transparent low-profile corner controls keep the fighting lane clear. */
+ #touch-overlay .right-controls-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important;grid-template-rows:repeat(3,1fr)!important;width:clamp(170px,25vw,225px)!important;gap:4px!important;right:max(5px,env(safe-area-inset-right))!important;bottom:max(5px,env(safe-area-inset-bottom))!important}
+ #touch-overlay .right-controls-grid .attack-zone,#touch-overlay .right-controls-grid .action-pill{height:clamp(28px,8.8vh,34px)!important;padding:3px!important;border-radius:6px!important;background:rgba(13,23,39,.48)!important;border:1px solid #8ca3bfaa!important;box-shadow:0 1px 4px #0006!important;backdrop-filter:none!important;opacity:.86}
+ #touch-overlay .right-controls-grid .ready{background:rgba(136,68,19,.58)!important;border-color:#ffcc79!important}
+ #touch-overlay .right-controls-grid button svg{max-width:24px;max-height:24px;filter:none}
+ #touch-overlay .left-controls-stack{bottom:max(5px,env(safe-area-inset-bottom))!important;left:max(5px,env(safe-area-inset-left))!important}
+ #touch-overlay .joystick-base{width:clamp(64px,22vh,87px)!important;height:clamp(64px,22vh,87px)!important;background:radial-gradient(circle,#12324a37,#0b1a2b70);border:1px solid #5ee8ff99;box-shadow:0 0 9px #00dfff33}
+ #touch-overlay .joystick-knob{width:30px;height:30px;margin-left:-15px;margin-top:-15px;opacity:.78}
+ /* Top HUD is a fixed compact lane; combo/super text is below it, never over HP/timer. */
+ #screen-fight{--hud-height:56px}
+ #fight-hud{top:max(3px,env(safe-area-inset-top));left:max(5px,env(safe-area-inset-left));right:max(5px,env(safe-area-inset-right));gap:5px}
+ #fight-hud .hud-fighter{padding:3px 5px;gap:5px}
+ #fight-hud .hud-portrait{width:32px;height:32px}
+ #fight-hud .hud-center{padding:3px 5px;gap:1px}
+ #fight-hud .hud-mini-actions{gap:3px!important}
+ #fight-hud .hud-mini-actions .mini-btn.icon-btn{width:23px!important;height:17px!important}
+ #arena-banner.v3-combo-banner{top:calc(max(3px,env(safe-area-inset-top)) + var(--hud-height) + 3px)!important;transform:translateX(-50%) scale(.56)!important;transform-origin:top center;white-space:nowrap;padding:5px 18px!important}
+ #arena-banner.v3-combo-banner .arena-banner-main{font-size:clamp(23px,4.8vw,39px);letter-spacing:1.5px}
+ #arena-banner.v3-combo-banner .arena-banner-sub{font-size:10px;margin-top:1px}
+ #training-bar{top:calc(max(3px,env(safe-area-inset-top)) + var(--hud-height) + 2px)!important;left:max(5px,env(safe-area-inset-left));transform:none;gap:2px!important;padding:2px 4px!important}
+ #training-bar .tr-label{font-size:8px;margin-right:0}
+ #training-bar .tr-btn{font-size:8px!important;padding:2px 4px!important}
+ #movelist-modal .movelist-card,#pause-modal .pause-card{max-height:calc(100dvh - 16px);overflow:auto;touch-action:pan-y}
+ #movelist-modal .movelist-card{padding:8px 12px}
+ #movelist-modal .movelist-body{gap:5px;margin:5px 0}
+ #movelist-modal .ml-box{padding:4px 6px}
+ #movelist-modal .mini-icon svg{width:18px;height:18px}
+ .combo-box{top:calc(max(3px,env(safe-area-inset-top)) + var(--hud-height) + 27px);padding:3px 5px;max-width:135px}
+ .combo-box.left{left:max(5px,env(safe-area-inset-left))}
+ .combo-box.right{right:max(5px,env(safe-area-inset-right))}
+ .combo-num{font-size:16px}
+ .combo-name{font-size:8px;letter-spacing:.15px}
+}
 
 /* Super cut-in: restrained edge speed-lines + comic screen-tone without blocking controls. */
 .cinema-flash7{position:absolute;inset:0;pointer-events:none;z-index:3;opacity:0;background:radial-gradient(ellipse at center,transparent 30%,rgba(5,8,20,.38) 75%,rgba(8,12,24,.85) 100%),repeating-conic-gradient(from 12deg at 50% 50%,transparent 0deg 9deg,rgba(220,239,255,.34) 9deg 9.45deg,transparent 9.45deg 18deg),radial-gradient(circle,rgba(180,215,255,.17) 1px,transparent 1.4px);background-size:100% 100%,100% 100%,7px 7px;mask-image:radial-gradient(ellipse,transparent 32%,#000 80%);mix-blend-mode:screen}

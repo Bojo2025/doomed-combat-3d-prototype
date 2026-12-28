@@ -6,7 +6,7 @@ import { HEROES, FACTIONS, PROTOTYPE_FALLBACK, ALL_FIGHTERS, FIGHTER_BY_ID, getS
 import { STAGES, STAGE_BY_ID } from "./stages.js";
 import {KITS,FIGHTER_IDS} from "./combat_kits.js?v=combat-v7-20261228";
 import {icon,CONTROL_DESCS} from "./combat_icons.js";
-import { KombatEngine } from "./engine3d.js?v=combat-v7-20261228";
+import { KombatEngine } from "./engine3d.js?v=combat-v71-20261228";
 import { sound } from "./audio.js?v=combat-v7-20261228";
 
 sound.installUnlockListeners();
@@ -538,6 +538,12 @@ function openMoveList() {
 document.getElementById("btn-quit-fight").addEventListener("click", openPauseMenu);
 document.getElementById("btn-pause-resume").addEventListener("click", closePauseMenu);
 document.getElementById("btn-pause-moves").addEventListener("click", openMoveList);
+document.getElementById("btn-hud-moves").addEventListener("click",()=>{clearPauseInput();openMoveList();});
+document.getElementById("btn-pause-touch").addEventListener("click",e=>{
+  const on=screens.fight.classList.toggle("touch-mode");
+  e.currentTarget.textContent="TOUCH PAD: "+(on?"ON":"OFF");
+  e.currentTarget.setAttribute("aria-pressed",String(on));
+});
 document.getElementById("btn-movelist-close").addEventListener("click", openPauseMenu);
 document.getElementById("btn-pause-restart").addEventListener("click", launchCurrentFight);
 document.getElementById("btn-pause-select").addEventListener("click", () => {

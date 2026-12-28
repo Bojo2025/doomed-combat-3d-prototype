@@ -9,7 +9,7 @@
   <link rel="preload" as="image" href="assets/characters/portrait_ironwolf.webp" />
   <link rel="preload" as="image" href="assets/characters/portrait_prism_veil.webp" />
   <link rel="preload" as="image" href="assets/characters/portrait_pyronova.webp" />
-  <link rel="stylesheet" href="styles/kombat.css?v=combat-v7-20261228" />
+  <link rel="stylesheet" href="styles/kombat.css?v=combat-v71-20261228" />
 </head>
 <body>
   <div id="game-shell">
@@ -27,7 +27,7 @@
         </div>
       </div>
       <div class="title-content v110-home">
-        <div class="studio-badge">BOJO SOLUTIONS • COMBAT V7 • ALL 12 APPROVED FIGHTERS</div>
+        <div class="studio-badge">BOJO SOLUTIONS • COMBAT V7.1 • ALL 12 APPROVED FIGHTERS</div>
         <h1 class="game-logo">
           <span class="logo-doomed">DOOMED</span>
           <span class="logo-kombat">COMBAT 3D</span>
@@ -165,6 +165,7 @@
             <button id="btn-mute" class="mini-btn icon-btn" title="Mute/Unmute" aria-label="Toggle Sound">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
             </button>
+            <button id="btn-hud-moves" class="mini-btn" aria-label="Pause and view moves">MOVES</button>
             <button id="btn-quit-fight" class="mini-btn icon-btn menu-icon-btn" title="Pause Menu" aria-label="Pause Menu">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
             </button>
@@ -281,6 +282,7 @@
             <button id="btn-pause-restart" class="btn-secondary">RESTART MATCH</button>
             <button id="btn-pause-select" class="btn-secondary">CHARACTER SELECT</button>
             <button id="btn-pause-sound" class="btn-secondary">SOUND: ON</button>
+            <button id="btn-pause-touch" class="btn-secondary" aria-pressed="false">TOUCH PAD: OFF</button>
             <button id="btn-pause-title" class="btn-boss">TITLE SCREEN</button>
           </div>
         </div>
@@ -318,6 +320,6 @@
     </section>
   </div>
 
-  <script type="module" src="src/app.js?v=combat-v7-20261228"></script>
+  <script type="module" src="src/app.js?v=combat-v71-20261228"></script>
 </body>
 </html>
