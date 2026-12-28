@@ -2,15 +2,15 @@
 // DOOMED COMBAT v0.6 — UI Controller, Character Select, 8-Way Multi-Touch & Keyboard
 // ============================================================================
 
-import { HEROES, FACTIONS, PROTOTYPE_FALLBACK, ALL_FIGHTERS, FIGHTER_BY_ID, getSpecialForFighter, getFighterProfile } from "./fighters.js?v=combat-v6-batch1-r3-20261228";
+import { HEROES, FACTIONS, PROTOTYPE_FALLBACK, ALL_FIGHTERS, FIGHTER_BY_ID, getSpecialForFighter, getFighterProfile } from "./fighters.js?v=combat-v7-20261228";
 import { STAGES, STAGE_BY_ID } from "./stages.js";
-import {KITS,FIGHTER_IDS} from "./combat_kits.js";
+import {KITS,FIGHTER_IDS} from "./combat_kits.js?v=combat-v7-20261228";
 import {icon,CONTROL_DESCS} from "./combat_icons.js";
-import { KombatEngine } from "./engine3d.js?v=combat-v6-batch1-r3-20261228";
-import { sound } from "./audio.js";
+import { KombatEngine } from "./engine3d.js?v=combat-v7-20261228";
+import { sound } from "./audio.js?v=combat-v7-20261228";
 
 sound.installUnlockListeners();
-// Begin loading and decoding all ten portraits at boot, before character selection.
+// Begin loading and decoding all roster portraits at boot, before character selection.
 const portraitCache=new Map();
 const portraitReady=Promise.allSettled(FIGHTER_IDS.map(id=>{
  const url=FIGHTER_BY_ID[id].portrait, img=new Image();
@@ -101,7 +101,7 @@ stagePicker.addEventListener("change", () => {
   state.stageId = stagePicker.value;
 });
 
-const EXTENDED_FACTIONS = [{ id:"ALL", label:"ALL 10 APPROVED FIGHTERS"}];
+const EXTENDED_FACTIONS = [{ id:"ALL", label:`ALL ${HEROES.length} APPROVED FIGHTERS`}];
 
 const factionTabsEl = document.getElementById("faction-tabs");
 function renderFactionTabs() {

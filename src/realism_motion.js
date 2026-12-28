@@ -127,6 +127,63 @@ function aim(b,child,target){
  b.quaternion.copy(parent.invert().multiply(next).normalize());
  b.updateMatrixWorld(true);
 }
+// Correct anatomical guard in world space, independent of imported rest-axis handedness.
+// Rotations only: the original upper-arm/forearm lengths never change.
+function solveFrontGuard(f,dt){
+ const b=f.rig.bones,root=f.rig.rootGroup,sideSign=f.facing||1;
+ if(!['idle','walk_fwd','walk_back','block','blockstun','hitstun','crouch','jump_load','land'].includes(f.actionState)){f.guardGain=0;return;}
+ const guard=f.actionState==='block'||f.actionState==='blockstun',recoil=f.actionState==='hitstun';
+ f.guardGain=Math.min(1,(f.guardGain||0)+dt/.12);
+ const gain=recoil?Math.max(.72,f.guardGain):f.guardGain,chest=wp(b.Chest),head=wp(b.Head);
+ for(const side of ['Left','Right']){
+  const upper=b[side+'UpperArm'],lower=b[side+'LowerArm'],hand=b[side+'Hand'];
+  if(!upper||!lower||!hand)continue;
+  const shoulder=wp(upper),elbow=wp(lower),wrist=wp(hand),l1=shoulder.distanceTo(elbow),l2=elbow.distanceTo(wrist);
+  if(l1<.01||l2<.01)continue;
+  const lead=side==='Left',toward=(recoil?(lead?.18:.12):guard?.32:lead?.35:.23)*(l1+l2)/.55;
+  const height=recoil?chest.y-.12:guard?head.y-.12:chest.y+.17+(lead?0:.025);
+  const lateral=shoulder.z*.68+(lead?.008:-.008)*sideSign;
+  const desired=new THREE.Vector3(shoulder.x+sideSign*toward,height,lateral);
+  const anchor=wrist.clone().lerp(desired,gain*(guard?1:.94));
+  const delta=anchor.sub(shoulder),dist=THREE.MathUtils.clamp(delta.length(),.04,l1+l2-.035),axis=delta.normalize();
+  const pole=new THREE.Vector3(-sideSign*.2,-1,Math.sign(shoulder.z-chest.z||1)*.25);
+  pole.addScaledVector(axis,-pole.dot(axis)).normalize();
+  const a=(l1*l1-l2*l2+dist*dist)/(2*dist),h=Math.sqrt(Math.max(0,l1*l1-a*a));
+  const elbowGoal=shoulder.clone().addScaledVector(axis,a).addScaledVector(pole,h);
+  aim(upper,lower,elbowGoal);aim(lower,hand,shoulder.clone().addScaledVector(axis,dist));
+ }
+ root.updateMatrixWorld(true);
+}
+function solveForwardStrike(f,dt){
+ const b=f.rig.bones,root=f.rig.rootGroup,act=f.actions[f.currentAnim],clip=act?.getClip();
+ if(f.actionState!=='attack'||!clip||!UPRIGHT_STRIKES.has(f.currentAnim))return;
+ const phase=THREE.MathUtils.clamp(act.time/clip.duration,0,1),w=ease(phase/.22)*(1-ease((phase-.64)/.36));
+ const cast=['cast_wave','cast_trap','cast_burst','super_art','mech_burst'].includes(f.currentAnim);
+ const striker=f.currentAnim==='light_punch'||f.currentAnim==='crouch_punch'?'Left':'Right';
+ for(const side of ['Left','Right']){
+  const upper=b[side+'UpperArm'],lower=b[side+'LowerArm'],hand=b[side+'Hand'];if(!upper||!lower||!hand)continue;
+  const h=wp(upper),elbow=wp(lower),wrist=wp(hand),l1=h.distanceTo(elbow),l2=elbow.distanceTo(wrist),reach=l1+l2;
+  if(reach<.1)continue;
+  const strong=side===striker||cast,forward=strong?reach*.91:reach*.37;
+  const desired=h.clone().add(new THREE.Vector3(f.facing*forward,strong?-.06:.17,-h.z*.30));
+  desired.lerp(wrist,1-w);
+  const delta=desired.sub(h),dist=THREE.MathUtils.clamp(delta.length(),.04,reach-.025),axis=delta.normalize();
+  const pole=new THREE.Vector3(-f.facing*.22,-1,Math.sign(h.z||1)*.32);pole.addScaledVector(axis,-pole.dot(axis)).normalize();
+  const len=(l1*l1-l2*l2+dist*dist)/(2*dist),y=Math.sqrt(Math.max(0,l1*l1-len*len));
+  aim(upper,lower,h.clone().addScaledVector(axis,len).addScaledVector(pole,y));aim(lower,hand,h.clone().addScaledVector(axis,dist));
+ }
+ root.updateMatrixWorld(true);
+}
+// Preserve a modest natural forward lean or recoil; avoid broken torso pitch.
+function balanceSagittal(f,maxForward,maxBack){
+ const b=f.rig.bones,hips=b.Hips,neck=b.Neck||b.Chest;if(!hips||!neck)return;
+ const h=wp(hips),n=wp(neck),pitch=Math.atan2((n.x-h.x)*f.facing,Math.max(.01,n.y-h.y));
+ const limit=THREE.MathUtils.clamp(pitch,-THREE.MathUtils.degToRad(maxBack),THREE.MathUtils.degToRad(maxForward));
+ if(Math.abs(limit-pitch)<.001)return;
+ const q=hips.getWorldQuaternion(new THREE.Quaternion());
+ q.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),(pitch-limit)*f.facing));
+ hips.quaternion.copy(hips.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q));f.rig.rootGroup.updateMatrixWorld(true);
+}
 function solveLeg(f,s,anchor,forwardPole=false){
  const hip=f.rig.bones[s+'UpperLeg'], knee=f.rig.bones[s+'LowerLeg'], foot=f.rig.bones[s+'Foot'];
  const h=wp(hip),k=wp(knee),a=wp(foot);
@@ -154,9 +211,9 @@ function supportStrike(f,dt){
  const h0=wp(hips),n0=wp(neck),pitch=Math.atan2((n0.x-h0.x)*f.facing,Math.max(.01,n0.y-h0.y));
  const limit=THREE.MathUtils.degToRad(13);
  // Remove only global sagittal pitch. Preserve the authored shoulder/hip yaw and arm swing.
- if(pitch>limit){
+ if(pitch>limit||pitch< -limit){
   const q=hips.getWorldQuaternion(new THREE.Quaternion());
-  q.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),(pitch-limit)*f.facing));
+  q.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),(pitch-THREE.MathUtils.clamp(pitch,-limit,limit))*f.facing));
   hips.quaternion.copy(hips.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q));
   root.updateMatrixWorld(true);
   const n1=wp(neck),advance=THREE.MathUtils.clamp((n0.x-n1.x)*f.facing,0,.24);
@@ -207,12 +264,19 @@ function supportStrike(f,dt){
 export function plantFeet(f,dt=1/60){
  if(!f.rig.groundRest)return;
  const state=f.actionState; f.plantError=0;
- if(!f.grounded||['knockdown_ground','knockdown_air','getup','victory','hitstun','blockstun','dash','dodge'].includes(state)||(state==='attack'&&f.moveKey==='AIR_KICK')){f.plants={};f.strikeSupport=null;f.plantGain=0;return;}
  const root=f.rig.rootGroup;root.updateMatrixWorld(true);
+ // Keep the intentional fall/get-up, roll and airborne poses intact. On the ground
+ // all normal standing and recoil animations stay balanced over the feet.
+ if(!['knockdown_ground','knockdown_air','getup','victory','jump'].includes(state)&&f.grounded){
+  const allowRecoil=state==='hitstun'||state==='blockstun';
+  balanceSagittal(f,state==='hitstun'?3:state==='dash'||state==='dodge'?20:13,allowRecoil?16:12);
+ }
+ if(['red_mercenary','apex_vector'].includes(f.def?.id))solveFrontGuard(f,dt);
+ if(!f.grounded||['knockdown_ground','knockdown_air','getup','victory','dash','dodge'].includes(state)||(state==='attack'&&f.moveKey==='AIR_KICK')){f.plants={};f.strikeSupport=null;f.plantGain=0;return;}
  if(!f.plants||f.plantFacing!==f.facing){f.plants={};f.plantFacing=f.facing;}f.plantState=state;
  f.plantGain=Math.min(1,(f.plantGain??1)+dt/.09);
  const gain=f.plantGain;
- if(state==="attack"&&UPRIGHT_STRIKES.has(f.currentAnim)){supportStrike(f,dt);return;}
+ if(state==="attack"&&UPRIGHT_STRIKES.has(f.currentAnim)){supportStrike(f,dt);if(['red_mercenary','apex_vector'].includes(f.def?.id))solveForwardStrike(f,dt);return;}
  f.strikeSupport=null;
  const walk=state==='walk_fwd'||state==='walk_back';
  const action=f.actions[f.currentAnim], clip=action?.getClip(),phase=action?((action.time/clip.duration)%1):0;
@@ -223,45 +287,54 @@ export function plantFeet(f,dt=1/60){
   // the ground and lands ahead. Use the authored pose for hips/spine/arms.
   const rate=action?.getEffectiveTimeScale()||1;
   const period=(clip?.duration||.62)/Math.max(.5,rate);
+  if(!f.walkContact||f.walkContact.direction!==Math.sign(f.vx)||f.walkContact.facing!==f.facing)f.walkContact={direction:Math.sign(f.vx),facing:f.facing,feet:{}};
   const direction=Math.sign(f.vx)||f.facing;
   const stride=Math.min(1.12,Math.abs(f.vx)*period*.52);
+  const walkTargets={};let lower=0;
   for(const [i,s] of ['Left','Right'].entries()){
-   const u=(phase+i*.5)%1,stance=u<.52;
-   const t=stance?u/.52:(u-.52)/.48;
-   const travel=stance?.5-t:-.5+(t*t*(3-2*t));
-   const r=f.rig.groundRest[s],current=wp(f.rig.bones[s+'Foot']);
-   const anchor=new THREE.Vector3(f.x+direction*stride*travel,r.height+(stance?0:.20*Math.sin(Math.PI*t)), -f.facing*r.position.x);
-   const h=wp(f.rig.bones[s+'UpperLeg']),k=wp(f.rig.bones[s+'LowerLeg']);
-   const reach=h.distanceTo(k)+k.distanceTo(current)-.065;
-   const horizontal=Math.hypot(h.x-anchor.x,h.z-anchor.z);
-   const allowed=Math.sqrt(Math.max(.055,reach*reach-horizontal*horizontal));
-   if(h.y-anchor.y>allowed){f.rig.bones.Hips.position.y-=Math.min(.20,h.y-anchor.y-allowed)*gain;root.updateMatrixWorld(true);}
-   // Preserve the visible incoming transition, then converge on the exact stance/swing target.
-   anchor.lerp(current,1-gain);
-   f.plantError=Math.max(f.plantError,solveLeg(f,s,anchor,true));
+   const u=(phase+i*.5)%1,stance=u<.52,t=stance?u/.52:(u-.52)/.48;
+   const travel=stance?.5-t:-.5+(t*t*(3-2*t)),r=f.rig.groundRest[s],current=wp(f.rig.bones[s+'Foot']);
+   const anchor=new THREE.Vector3(f.x+direction*stride*travel,r.height+(stance?0:.20*Math.sin(Math.PI*t)),-f.facing*r.position.x);
+   const saved=f.walkContact.feet[s];
+   if(stance){if(!saved?.stance||Math.abs(saved.x-f.x)>.60)f.walkContact.feet[s]={stance:true,x:anchor.x};else anchor.x=saved.x;}
+   else f.walkContact.feet[s]={stance:false,x:anchor.x};
+   const h=wp(f.rig.bones[s+'UpperLeg']),k=wp(f.rig.bones[s+'LowerLeg']),reach=h.distanceTo(k)+k.distanceTo(current)-.065;
+   const horizontal=Math.hypot(h.x-anchor.x,h.z-anchor.z),allowed=Math.sqrt(Math.max(.055,reach*reach-horizontal*horizontal));
+   lower=Math.max(lower,h.y-anchor.y-allowed);
+   walkTargets[s]=anchor.lerp(current,1-gain);
   }
+  if(lower>0){f.rig.bones.Hips.position.y-=Math.min(.24,lower)*gain;root.updateMatrixWorld(true);}
+  for(const s of ['Left','Right'])f.plantError=Math.max(f.plantError,solveLeg(f,s,walkTargets[s],true));
   f.plants={};return;
  }
+ if(!walk)f.walkContact=null;
  if(walk){
   const cmu=clip?.userData?.feet;
   if(cmu){const sample=cmu[Math.min(cmu.length-1,Math.floor(phase*(cmu.length-1)))];sides=[sample[0]<=sample[1]?'Left':'Right'];}
   else sides=[phase<.5?'Left':'Right'];
  }else if(state==='attack'&&['HK','LK','FRONT_KICK','CROUCH_KICK'].includes(f.moveKey))sides=['Left'];
+ // First collect both anchors and lower the pelvis once. Solving one leg and
+ // subsequently dropping the pelvis for the other used to sink the first foot.
+ const targets={};let lower=0;
  for(const s of ['Left','Right']){
   if(!sides.includes(s)){delete f.plants[s];continue;}
   const foot=f.rig.bones[s+'Foot'],current=wp(foot);
   let anchor=f.plants[s];
-  if(!anchor||Math.abs(anchor.x-f.x)>1.0){anchor=current.clone();anchor.y=f.rig.groundRest[s].height;f.plants[s]=anchor;}
-  const h=wp(f.rig.bones[s+"UpperLeg"]), k=wp(f.rig.bones[s+"LowerLeg"]);const reach=h.distanceTo(k)+k.distanceTo(current)-(['idle','block','crouch'].includes(state) ? .065 : .008);
-  const horizontal=Math.hypot(h.x-anchor.x,h.z-anchor.z),vertical=h.y-anchor.y;
-  const maxY=Math.sqrt(Math.max(.04,reach*reach-horizontal*horizontal));
-  if(vertical>maxY){f.rig.bones.Hips.position.y-=gain*Math.min(.17,vertical-maxY+.002);root.updateMatrixWorld(true);}
-  // Fade the IK solution back in after get-up, hitstun and landing rather than snapping knees to anchors.
-  const joints=gain<1?[f.rig.bones[s+'UpperLeg'],f.rig.bones[s+'LowerLeg'],foot]:null;
+  if(!anchor||Math.abs(anchor.x-f.x)>((state==='hitstun'||state==='blockstun')?.40:.65)){
+   anchor=current.clone();anchor.y=f.rig.groundRest[s].height;anchor.z=-f.facing*f.rig.groundRest[s].position.x;f.plants[s]=anchor;
+  }
+  const h=wp(f.rig.bones[s+"UpperLeg"]),k=wp(f.rig.bones[s+"LowerLeg"]),reach=h.distanceTo(k)+k.distanceTo(current)-.055;
+  const horizontal=Math.hypot(h.x-anchor.x,h.z-anchor.z),maxY=Math.sqrt(Math.max(.04,reach*reach-horizontal*horizontal));
+  lower=Math.max(lower,h.y-anchor.y-maxY);
+  targets[s]=anchor;
+ }
+ if(lower>0){f.rig.bones.Hips.position.y-=gain*Math.min(.24,lower+.002);root.updateMatrixWorld(true);}
+ for(const s of sides){
+  if(!targets[s])continue;
+  const foot=f.rig.bones[s+'Foot'],joints=gain<1?[f.rig.bones[s+'UpperLeg'],f.rig.bones[s+'LowerLeg'],foot]:null;
   const prior=joints?.map(b=>b.quaternion.clone());
-  const error=solveLeg(f,s,anchor,['idle','block','crouch','land','jump_load'].includes(state));
+  const error=solveLeg(f,s,targets[s],['idle','block','blockstun','hitstun','crouch','land','jump_load'].includes(state));
   if(joints){joints.forEach((b,i)=>b.quaternion.copy(prior[i].slerp(b.quaternion,gain)));root.updateMatrixWorld(true);}
-
   f.plantError=Math.max(f.plantError||0,error);
  }
 }

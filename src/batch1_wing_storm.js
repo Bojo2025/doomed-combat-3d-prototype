@@ -64,7 +64,7 @@ export function init(f,engine){
  s.flames=Array.from({length:4},(_,i)=>add("Jet_Exhaust_"+i,new THREE.ConeGeometry(1,1,9,1,true),i%2?CYAN:WHITE,.72));
  s.cone=add("Supersonic_Cone",new THREE.ConeGeometry(1,1,14,1,true),CYAN,.29);
  s.shieldMesh=add("Wing_Guard_Energy",new THREE.SphereGeometry(1,20,12,0,Math.PI),CYAN,.2);
- s.shieldMesh.material.wireframe=true;
+ s.shieldMesh.visible=false; // V7 pooled Fresnel dome replaces the debug mesh.
  root.traverse(o=>{
   if(!o.isMesh||!o.geometry||o.parent===owner)return;
   const name=o.name+" "+(o.parent?.name||"");
@@ -77,7 +77,16 @@ export function init(f,engine){
    });s.wing.push({mesh:o,index,shield});
   }
   if(f.def.id==="volt_king"&&/flowingstormcape|flowing.storm.cape/i.test(name)){
-   const index=addMorph(o,"StormBillow",(x,y,z)=>[.028*Math.sin(y*4)*(1-y)*.5,0,-.11*(1-y)*.5+Math.sin(y*8+x*3)*.033]);s.cape.push({mesh:o,index});
+   const index=addMorph(o,"StormBillow",(x,y,z)=>[.028*Math.sin(y*4)*(1-y)*.5,0,-.11*(1-y)*.5+Math.sin(y*8+x*3)*.033]);
+   const fold=addMorph(o,"GroundFold",(x,y,z)=>[0,.13*(1-y)*.5,-z*.55*(1-y)*.5]);
+   // Only the cape material is clipped, and only below the actual arena floor.
+   // World-space clipping is independent of the skinned body's knockdown orientation.
+   const original=o.material;const clip=m=>{const mat=m.clone();mat.onBeforeCompile=shader=>{
+      shader.vertexShader='varying float vCapeWorldY;\n'+shader.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvCapeWorldY=(modelMatrix*vec4(transformed,1.0)).y;');
+      shader.fragmentShader='varying float vCapeWorldY;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(vCapeWorldY < 0.025) discard;');
+    };mat.customProgramCacheKey=()=> 'v7-cape-floor';return mat;};
+   o.material=Array.isArray(original)?original.map(clip):clip(original);
+   s.cape.push({mesh:o,index,fold,groundBlend:0});
   }
   if(f.def.id==="volt_king"&&/axe|reactor/i.test(name)){
    for(const m of Array.isArray(o.material)?o.material:[o.material])if(m?.emissive)s.axe.push({m,e:m.emissive.clone(),i:m.emissiveIntensity});
@@ -117,7 +126,7 @@ export function update(f,opp,dt,engine,spec){
   const targetFold=guarding?1:flying||key==="SK_DISC"?0:1;s.fold=mix(s.fold,targetFold,Math.min(1,dt*15));s.shield=mix(s.shield,guarding?1:0,Math.min(1,dt*17));
   for(const w of s.wing){w.mesh.morphTargetInfluences[w.index]=s.fold;w.mesh.morphTargetInfluences[w.shield]=s.shield;}
   if(flying)jets(s,f,engine,.45+.6*p,dt);
-  if(guarding){at(s.owner,s.shieldMesh,wp(engine,f,"Chest").add(V(f.facing*.30,0,.08)));s.shieldMesh.rotation.set(0,f.facing*Math.PI/2,0);s.shieldMesh.scale.set(.72,1.1,.52);pose(f,[["R_UpperArm",-.27,0,.34],["L_UpperArm",-.27,0,-.34]]);}
+  if(guarding){pose(f,[["R_UpperArm",-.27,0,.34],["L_UpperArm",-.27,0,-.34]]);}
   if(["SK_DIVE","SK_SKYFALL"].includes(key)){
    const chest=wp(engine,f,"Chest"),end=chest.clone().add(V(f.facing*.9,-.55,0));
    at(s.owner,s.cone,chest.clone().lerp(end,.3));s.cone.quaternion.setFromUnitVectors(V(0,1,0),local(s.owner,end).sub(local(s.owner,chest)).normalize());s.cone.scale.set(.65+.3*p,1.45,.65+.3*p);
@@ -130,7 +139,7 @@ export function update(f,opp,dt,engine,spec){
  }else{
   const flight=activeBuff&&f.buff==="stormflight"||key==="VK_FLIGHT"||["VK_SURGE","VK_CRASH"].includes(key),energized=flight||key.startsWith("VK_");
   const a=wp(engine,f,"R_Hand"),chest=wp(engine,f,"Chest"),head=wp(engine,f,"Head");
-  for(const c of s.cape)c.mesh.morphTargetInfluences[c.index]=flight?.65+.32*Math.sin(s.elapsed*12):.07+.05*Math.sin(s.elapsed*3);
+  for(const c of s.cape){const ground=(f.actionState==="knockdown_ground"||f.actionState==="getup");c.groundBlend=mix(c.groundBlend,ground?1:0,Math.min(1,dt*10));c.mesh.morphTargetInfluences[c.index]=(flight?.65+.32*Math.sin(s.elapsed*12):.07+.05*Math.sin(s.elapsed*3))*(1-c.groundBlend);c.mesh.morphTargetInfluences[c.fold]=c.groundBlend;}
   for(const mat of s.axe){mat.m.emissive.copy(mat.e);mat.m.emissiveIntensity=mat.i;if(energized){mat.m.emissive.lerp(new THREE.Color(0x66beff),.43);mat.m.emissiveIntensity=Math.max(.9,mat.i+1.5*p);}}
   if(energized){
    const axeTip=a.clone().add(V(f.facing*.27,.42,.02)),time=s.elapsed;

@@ -14,6 +14,7 @@ export const GLB_FIGHTER_MODELS = {
   pyronova: "assets/models/pyronova.glb",
   red_mercenary:"assets/models/red_mercenary.glb", apex_vector:"assets/models/apex_vector.glb", cragtitan:"assets/models/cragtitan.glb",
   vanguard_prime:"assets/models/vanguard_prime.glb", skywarden:"assets/models/skywarden.glb", volt_king:"assets/models/volt_king.glb",
+  hex_sovereign:"assets/models/hex_sovereign.glb", micro_strike:"assets/models/micro_strike.glb",
 };
 
 // The supplied meshes were authored in different directions. Normalize their
@@ -75,7 +76,7 @@ export async function preloadFighterModels(fighterIds = []) {
         return Promise.resolve(s);
       }
       if (_glbPromiseCache.has(id)) return _glbPromiseCache.get(id);
-      const url = GLB_FIGHTER_MODELS[id] + "?v=combat-v6-batch1-r3-20261228";
+      const url = GLB_FIGHTER_MODELS[id] + "?v=combat-v7-20261228";
       const p = new Promise((resolve, reject) => {
         _gltfLoader.load(
           url,

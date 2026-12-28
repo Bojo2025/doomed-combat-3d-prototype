@@ -75,9 +75,11 @@ class SoundEngine {
       "kick_whoosh", "kick_hit", "block", "special", "super_cutin",
       "jump", "land", "dash", "fight", "ko",
     ];
-    const v3Names=[...["punch","kick","claw","web","flame","mech","prism","block","slam","blade","elastic","tracer","heal","rock","hammer","shock","guard","jet","sonic","lightning","axe","storm"].flatMap(k=>[0,1,2].map(i=>"hit_"+k+"_"+i)),...["punch","kick","claw","web","flame","mech","prism","blade","elastic","tracer","heal","rock","hammer","shock","guard","jet","sonic","lightning","axe","storm"].flatMap(k=>[0,1].map(i=>"whoosh_"+k+"_"+i)),...["ironwolf","prism_veil","pyronova","web_slinger","red_mercenary","apex_vector","cragtitan","vanguard_prime","skywarden","volt_king"].flatMap(k=>["intro","power1","power2","power3","power4","super"].map(i=>k+"_"+i))];
+    const v3Names=[...["punch","kick","claw","web","flame","mech","prism","block","slam","blade","elastic","tracer","heal","rock","hammer","shock","guard","jet","sonic","lightning","axe","storm","hex","quantum"].flatMap(k=>[0,1,2].map(i=>"hit_"+k+"_"+i)),...["punch","kick","claw","web","flame","mech","prism","blade","elastic","tracer","heal","rock","hammer","shock","guard","jet","sonic","lightning","axe","storm","hex","quantum"].flatMap(k=>[0,1].map(i=>"whoosh_"+k+"_"+i)),...["ironwolf","prism_veil","pyronova","web_slinger","red_mercenary","apex_vector","cragtitan","vanguard_prime","skywarden","volt_king","hex_sovereign","micro_strike"].flatMap(k=>["intro","power1","power2","power3","power4","super"].map(i=>k+"_"+i))];
     names.push(...v3Names.map(n=>"v3/"+n));
-    this.loadPromise = Promise.all(names.map(async (name) => {
+    // Keep concurrent downloads bounded. This also avoids transient connection resets on
+    // localhost and phones while model/portrait preloads are active.
+    const loadOne = async(name) => {
       for(let attempt=0;attempt<3;attempt++){
         try {
           const res = await fetch("assets/audio/" + name + (name.startsWith("v3/")?".wav":".ogg"),attempt?{cache:"reload"}:{});
@@ -91,7 +93,12 @@ class SoundEngine {
           if(attempt<2)await new Promise(r=>setTimeout(r,70*(attempt+1)));
         }
       }
-    })).then(() => { this._syncMusic(); });
+    };
+    this.loadPromise = (async()=>{
+      let next=0;
+      const worker=async()=>{while(next<names.length){const name=names[next++];await loadOne(name);}};
+      await Promise.all(Array.from({length:3},worker));this._syncMusic();
+    })();
     return this.loadPromise;
   }
 
@@ -703,13 +710,13 @@ class SoundEngine {
     this.playBlockClang();
   }
   playV3Impact(style="punch",heavy=false){
-    const k=["punch","kick","claw","web","flame","mech","prism","block","slam","blade","elastic","tracer","heal","rock","hammer","shock","guard","jet","sonic","lightning","axe","storm"].includes(style)?style:"punch";
+    const k=["punch","kick","claw","web","flame","mech","prism","block","slam","blade","elastic","tracer","heal","rock","hammer","shock","guard","jet","sonic","lightning","axe","storm","hex","quantum"].includes(style)?style:"punch";
     const name="v3/hit_"+k+"_"+Math.floor(Math.random()*3);this._record(name);
     if(this._playSample(name,heavy?1.08:.88,(heavy?.94:1.02)+Math.random()*.10))return true;
     if(this._ready()){const t=this.ctx.currentTime;this._subThump(t,heavy?170:112,33,.14,.48);this._noiseBurst(t,.07,.40,"highpass",1000,.7);return true;}return false;
   }
   playV3Whoosh(style="punch"){
-    const k=["punch","kick","claw","web","flame","mech","prism","blade","elastic","tracer","heal","rock","hammer","shock","guard","jet","sonic","lightning","axe","storm"].includes(style)?style:"punch";
+    const k=["punch","kick","claw","web","flame","mech","prism","blade","elastic","tracer","heal","rock","hammer","shock","guard","jet","sonic","lightning","axe","storm","hex","quantum"].includes(style)?style:"punch";
     const n="v3/whoosh_"+k+"_"+Math.floor(Math.random()*2);this._record(n);return this._playSample(n,.65,.95+Math.random()*.12);
   }
   playV3Voice(id,event){

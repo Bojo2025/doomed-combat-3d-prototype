@@ -1826,3 +1826,8 @@ html { -webkit-text-size-adjust: 100% !important; text-size-adjust: 100% !import
 @media(max-width:900px){#power-move-hud{bottom:clamp(112px,26vh,180px);gap:3px}#power-move-hud button{font-size:9px;padding:3px;min-height:27px}#power-move-hud button kbd{font-size:8px}#power-move-hud button small{font-size:8px}}
 @media(max-width:550px) and (orientation:portrait){#power-move-hud{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(min-width:901px){#power-move-hud{left:clamp(140px,16vw,240px);width:min(49vw,740px);bottom:10px;transform:none}}
+
+/* Super cut-in: restrained edge speed-lines + comic screen-tone without blocking controls. */
+.cinema-flash7{position:absolute;inset:0;pointer-events:none;z-index:3;opacity:0;background:radial-gradient(ellipse at center,transparent 30%,rgba(5,8,20,.38) 75%,rgba(8,12,24,.85) 100%),repeating-conic-gradient(from 12deg at 50% 50%,transparent 0deg 9deg,rgba(220,239,255,.34) 9deg 9.45deg,transparent 9.45deg 18deg),radial-gradient(circle,rgba(180,215,255,.17) 1px,transparent 1.4px);background-size:100% 100%,100% 100%,7px 7px;mask-image:radial-gradient(ellipse,transparent 32%,#000 80%);mix-blend-mode:screen}
+
+.approved-roster-label{font-size:clamp(9px,1.15vw,12px);font-weight:800;letter-spacing:.07em;color:#8be8ff;margin:.1rem 0}
