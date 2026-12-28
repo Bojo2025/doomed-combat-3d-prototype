@@ -2,15 +2,15 @@
 // DOOMED COMBAT v0.6 — UI Controller, Character Select, 8-Way Multi-Touch & Keyboard
 // ============================================================================
 
-import { HEROES, FACTIONS, PROTOTYPE_FALLBACK, ALL_FIGHTERS, FIGHTER_BY_ID, getSpecialForFighter, getFighterProfile } from "./fighters.js?v=combat-v3-playtest5-20261228";
+import { HEROES, FACTIONS, PROTOTYPE_FALLBACK, ALL_FIGHTERS, FIGHTER_BY_ID, getSpecialForFighter, getFighterProfile } from "./fighters.js?v=combat-v6-batch1-r3-20261228";
 import { STAGES, STAGE_BY_ID } from "./stages.js";
 import {KITS,FIGHTER_IDS} from "./combat_kits.js";
 import {icon,CONTROL_DESCS} from "./combat_icons.js";
-import { KombatEngine } from "./engine3d.js?v=combat-v3-playtest5-20261228";
+import { KombatEngine } from "./engine3d.js?v=combat-v6-batch1-r3-20261228";
 import { sound } from "./audio.js";
 
 sound.installUnlockListeners();
-// Begin loading and decoding all four portraits at boot, before character selection.
+// Begin loading and decoding all ten portraits at boot, before character selection.
 const portraitCache=new Map();
 const portraitReady=Promise.allSettled(FIGHTER_IDS.map(id=>{
  const url=FIGHTER_BY_ID[id].portrait, img=new Image();
@@ -101,7 +101,7 @@ stagePicker.addEventListener("change", () => {
   state.stageId = stagePicker.value;
 });
 
-const EXTENDED_FACTIONS = [{ id:"ALL", label:"ALL 4 APPROVED FIGHTERS"}];
+const EXTENDED_FACTIONS = [{ id:"ALL", label:"ALL 10 APPROVED FIGHTERS"}];
 
 const factionTabsEl = document.getElementById("faction-tabs");
 function renderFactionTabs() {
@@ -694,9 +694,12 @@ function configureV3Icons(id){
  for(let i=0;i<4;i++){const b=document.getElementById("power-"+(i+1));if(!b)continue;const [cmd,label,kind,cd]=kit.powers[i];b.dataset.cooldown=cmd;b.dataset.cdMax=cd;b.innerHTML=icon(kind);b.title=label+" ("+(i+1)+")";b.setAttribute("aria-label",b.title);b.style.setProperty("--accent",kit.color);}
  for(let i=0;i<2;i++){const b=document.getElementById("combo-"+(i+1));b.dataset.cooldown="COMBO"+(i+1);b.dataset.cdMax=2.25;b.title=kit.combos[i][0]+" ("+(i+5)+")";b.setAttribute("aria-label",b.title);}
  const b=document.getElementById("btn-special");b.title=kit.super[0]+" (Space)";b.setAttribute("aria-label",b.title);b.style.setProperty("--accent",kit.color);
+ const panel=document.getElementById('power-move-hud');if(panel){panel.innerHTML='';const all=[...kit.powers.map(([key,name,kind,cd],i)=>({key,name,kind,cd,cmd:'POWER'+(i+1),hotkey:String(i+1)})),...kit.combos.map(([name],i)=>({key:'COMBO'+(i+1),name,kind:'combo',cd:2.25,cmd:'COMBO'+(i+1),hotkey:String(i+5)})),{key:'SUPER',name:kit.super[0],kind:'burst',cd:0,cmd:'SPECIAL',hotkey:'SPACE'}];
+ for(const m of all){const b=document.createElement('button');b.setAttribute('aria-label',m.name+' ('+m.hotkey+')');b.dataset.cooldown=m.key;b.dataset.cdMax=m.cd||1;b.dataset.move=m.cmd;b.innerHTML='<kbd>'+m.hotkey+'</kbd><span>'+m.name+'</span><small>READY</small>';b.style.setProperty('--accent',kit.color);b.addEventListener('pointerdown',ev=>{ev.preventDefault();sound.unlock();engine.queueAttack(m.cmd)});panel.appendChild(b);}
+ }
 }
 function updateV3Cooldowns(h){
- for(const b of controls.querySelectorAll("[data-cooldown]")){const t=h.p1Cooldowns?.[b.dataset.cooldown]||0;b.style.setProperty("--cooldown",Math.min(100,100*t/Number(b.dataset.cdMax||1))+"%");b.classList.toggle("cooling",t>.03);}
+ for(const b of document.querySelectorAll("#power-move-hud [data-cooldown],.right-controls-grid [data-cooldown]")){const t=h.p1Cooldowns?.[b.dataset.cooldown]||0;b.style.setProperty("--cooldown",Math.min(100,100*t/Number(b.dataset.cdMax||1))+"%");b.classList.toggle("cooling",t>.03);const status=b.querySelector("small");if(status){const v=b.dataset.cooldown==="SUPER"?(h.specialReady?"READY":"CHARGE"):t>.03?t.toFixed(1)+"s":"READY";if(status.textContent!==v)status.textContent=v;b.classList.toggle("current",h.p1Move===b.dataset.cooldown);}}
 }
 configureV3Icons(state.p1Id);
 

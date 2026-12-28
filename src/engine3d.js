@@ -5,12 +5,14 @@
 // ============================================================================
 import * as THREE from "../vendor/three.module.min.js";
 import { RoomEnvironment } from "../vendor/RoomEnvironment.js";
-import { buildFighterRig3D, getFighterWeightProfile, preloadFighterModels, hasGlbModel } from "./rig3d.js?v=combat-v3-playtest5-20261228";
-import { ANIMATION_CLIPS, LOOPING_STATES, buildClipsForRig } from "./animations3d.js?v=combat-v3-playtest5-20261228";
+import { buildFighterRig3D, getFighterWeightProfile, preloadFighterModels, hasGlbModel } from "./rig3d.js?v=combat-v6-batch1-r3-20261228";
+import { ANIMATION_CLIPS, LOOPING_STATES, buildClipsForRig } from "./animations3d.js?v=combat-v6-batch1-r3-20261228";
 import { sound } from "./audio.js";
-import {applyMocapClips,plantFeet} from "./realism_motion.js?v=combat-v3-playtest5-20261228";
+import {applyMocapClips,plantFeet} from "./realism_motion.js?v=combat-v6-batch1-r3-20261228";
 import {KITS,makePowerSpecs,addPowerClips,initV3Fighter,updateV3Visual} from "./combat_kits.js";
-import {prepareRealism,dressArena} from "./realism_arena.js?v=combat-v3-playtest5-20261228";
+import {batchModule} from "./batch1_combat.js";
+import {isBatchProjectile,spawnBatchProjectile,updateBatchProjectile} from "./batch1_projectiles.js";
+import {prepareRealism,dressArena} from "./realism_arena.js?v=combat-v6-batch1-r3-20261228";
 
 const ARENA_MIN_X = -6.8;
 const ARENA_MAX_X = 6.8;
@@ -483,7 +485,7 @@ export class KombatEngine3D {
       side,
       def: fighterDef,
       rig,
-      wp: rig.groundRest?{...rig.weightProfile, walkSpeed:fighterDef.id==="web_slinger"?3.15:fighterDef.id==="prism_veil"?2.9:2.65,jumpVel:fighterDef.id==="pyronova"?9.15:8.8,gravityMult:1}:rig.weightProfile,
+      wp: rig.groundRest?{...rig.weightProfile, walkSpeed:batchModule({def:fighterDef})?(rig.weightProfile.weightClass==="HEAVY"?2.45:3.05):fighterDef.id==="web_slinger"?3.15:fighterDef.id==="prism_veil"?2.9:2.65,jumpVel:fighterDef.id==="pyronova"?9.15:8.8,gravityMult:1}:rig.weightProfile,
       mixer,
       actions,
       poseSamplers,
@@ -542,6 +544,7 @@ export class KombatEngine3D {
     this.fighterGroup.add(csMesh);
 
     initV3Fighter(f);
+    batchModule(f)?.init?.(f,this);
     this._playAnim(f, "idle", 0.01);
     this._syncFighterTransform(f);
     this.fighterGroup.add(rig.rootGroup);
@@ -747,7 +750,7 @@ export class KombatEngine3D {
       f.actionState = "idle"; f.moveKey = null; f.moveTimer = 0; f.moveHitDone = false; f.stunTimer = 0; f.knockdownTimer = 0;
       f.aiCooldown = .4; f.aiIntent = "approach"; f.dashTimer = 0; f.damageDelay = 0; f.trainingHealDelay = 0;
       f.mixer.stopAllAction(); f.currentAnim = null; f.animBlend=null; f.wakeInvulnerable=0;f.plantGain=1; f.airAge=0; f.airDuration=0; f.jumpPhase="ground";f.trailFrom=null;f.mixer.timeScale = 1;
-      f.combo = 0; f.comboTimer = 0; f.comboPlan=[];f.superSequence=false;f.juggleCount=0;f.buff=null;f.buffTimer=0;f.cooldowns={};f.regenBudget=15;f.lastDamageTime=0;f.moveConfirmed=false;f.mechBlend=1;
+      batchModule(f)?.restore?.(f);f.hammerInFlight=false;f.flightTarget=0;f.batchJuggleGrace=0;f.batchJuggleOwner=0;f.combo = 0; f.comboTimer = 0; f.comboPlan=[];f.superSequence=false;f.juggleCount=0;f.buff=null;f.buffTimer=0;f.cooldowns={};f.regenBudget=15;f.lastDamageTime=0;f.moveConfirmed=false;f.mechBlend=1;
       if (this.round > 1) {
         f.hp = f.maxHp; f.displayHp = f.maxHp;
       }
@@ -1035,12 +1038,13 @@ export class KombatEngine3D {
     this._updateFighter(this.p2, this.p1, dt);
     this._resolvePushbox(this.p1, this.p2);
     this._facePair();
+    batchModule(this.p1)?.restore?.(this.p1);batchModule(this.p2)?.restore?.(this.p2);
     this._stepMixer(this.p1,dt);
     this._stepMixer(this.p2,dt);
     this._syncFighterTransform(this.p1);
     this._syncFighterTransform(this.p2);
     plantFeet(this.p1,dt);plantFeet(this.p2,dt);
-    for(const f of [this.p1,this.p2]){updateV3Visual(f,dt);this._updateV3BuffFx(f,dt);}
+    for(const f of [this.p1,this.p2]){updateV3Visual(f,dt);this._updateV3BuffFx(f,dt);batchModule(f)?.update?.(f,f===this.p1?this.p2:this.p1,dt,this,MOVE_SPECS[f.moveKey]);}
     if(this.phase==="fight") this._updateV3Projectiles(dt);
     this._swingTrail(this.p1,dt);this._swingTrail(this.p2,dt);
     this._updateWebTether();
@@ -1105,7 +1109,8 @@ export class KombatEngine3D {
       if(/^POWER[1-4]$/.test(cmd)){
         const idx=+cmd.slice(-1)-1;const [key,label,icon,cd]=kit.powers[idx];
         if((f.cooldowns[key]||0)>0)return false;
-        if(!f.grounded&&!MOVE_SPECS[key]?.airFollow)return false;
+        if(!f.grounded&&!MOVE_SPECS[key]?.airFollow&&!(["jetflight","stormflight"].includes(f.buff)&&f.buffTimer>0))return false;
+        if(batchModule(f))f.comboPlan=[];
         if(key==="IW_SPIN"||key==="WS_QUAD"||key==="PY_RISE"||key==="WS_SWING"||key==="IW_LUNGE"||key==="VW_WAVE"||key==="VW_TRAP"||key==="PY_JET"||key==="WS_ZIP"||key==="WS_NET")f.comboPlan=[];
         f.cooldowns[key]=cd;
         sound.playV3Voice?.(f.def.id,"power"+(idx+1));
@@ -1113,7 +1118,7 @@ export class KombatEngine3D {
       }
       if(cmd==="COMBO1"||cmd==="COMBO2"||cmd==="SPECIAL"){
         const isSuper=cmd==="SPECIAL";const which=cmd==="COMBO2"?1:0;
-        if(!f.grounded)return false;
+        if(!f.grounded&&!(["jetflight","stormflight"].includes(f.buff)&&f.buffTimer>0))return false;
         if(isSuper&&f.meter<100&&!this.trainingMode)return false;
         if(!isSuper&&(f.cooldowns[cmd]||0)>0)return false;
         if(isSuper){f.meter=Math.max(0,f.meter-100);sound.playV3Voice?.(f.def.id,"super");sound.playSuperCutIn?.();this.camZoomBoost=1.15;this.slowMoTimer=.16;this.slowMoScale=.48;}
@@ -1240,7 +1245,7 @@ export class KombatEngine3D {
       return;
     }
 
-    if (!f.grounded) return;
+    if (!f.grounded) {if(f.buffTimer>0&&["jetflight","stormflight"].includes(f.buff)){f.vx=this.joyX*f.wp.walkSpeed*1.25;f.flightTarget=THREE.MathUtils.clamp((f.flightTarget||1.25)-this.joyY*dt*2.2,.65,2.55);f.actionState="jump";this._playAnim(f,"jump",.08);}return;}
 
     // Crouch
     if (this.joyY > 0.55) {
@@ -1339,12 +1344,13 @@ export class KombatEngine3D {
   }
 
   _updateFighter(f, opp, dt) {
-    f.wakeInvulnerable=Math.max(0,(f.wakeInvulnerable||0)-dt);
+    f.wakeInvulnerable=Math.max(0,(f.wakeInvulnerable||0)-dt);f.batchJuggleGrace=Math.max(0,(f.batchJuggleGrace||0)-dt);
     let motionDt=dt;
     if(KITS[f.def.id]){
       for(const k of Object.keys(f.cooldowns||{}))f.cooldowns[k]=Math.max(0,f.cooldowns[k]-dt);
       f.buffTimer=Math.max(0,(f.buffTimer||0)-dt);if(!f.buffTimer)f.buff=null;
       f.lastDamageTime=(f.lastDamageTime||0)+dt;
+      if(f.buff==="regen"&&f.buffTimer>0&&f.hp<f.maxHp&&f.regenBudget>0&&this.phase==="fight"){const n=Math.min(dt*10,f.regenBudget,f.maxHp-f.hp);f.hp+=n;f.regenBudget-=n;}
       if(f.def.id==="ironwolf"&&f.lastDamageTime>4&&f.hp<f.maxHp&&f.regenBudget>0&&this.phase==="fight"&&f.actionState!=="attack"){
         const heal=Math.min(dt*3,f.regenBudget,f.maxHp-f.hp);f.hp+=heal;f.regenBudget-=heal;
       }
@@ -1365,6 +1371,10 @@ export class KombatEngine3D {
       const spec = MOVE_SPECS[f.moveKey];
       const previousMoveTime = f.moveTimer;
       f.moveTimer += dt;
+      if(["SK_DIVE","SK_SKYFALL","VK_CRASH","VP_CRATER"].includes(f.moveKey)){
+        if(!f.lungeLaunched&&f.grounded&&f.moveTimer>.035){f.lungeLaunched=true;f.grounded=false;f.y=.06;f.vy=spec.leap||5.8;}
+        if(f.moveTimer>spec.activeStart*.72&&!f.grounded){f.vx=Math.sign(opp.x-f.x)*Math.min(9,Math.max(0,(Math.abs(opp.x-f.x)-.7)*8));f.vy=Math.min(f.vy,-7.5);}
+      }
       if(spec?.power){
         if(spec.zip&&f.moveTimer>.10&&f.moveTimer<.28){const gap=Math.abs(opp.x-f.x);f.x+=Math.sign(opp.x-f.x)*Math.min(12*dt,Math.max(0,gap-.82));}
         if(spec.advance&&f.moveTimer>spec.activeStart*.45&&f.moveTimer<spec.activeEnd){
@@ -1372,7 +1382,7 @@ export class KombatEngine3D {
           f.vx=Math.sign(d)*Math.min(spec.advance, Math.max(0,(Math.abs(d)-.77)*7));
           if(spec.leap&&!f.lungeLaunched&&f.grounded){f.lungeLaunched=true;f.grounded=false;f.vy=spec.leap;f.y=.025;f.airAge=0;f.airDuration=.3;}
         } else if(f.grounded&&!spec.backstep)f.vx*=Math.pow(.02,dt);
-        if(spec.buff&&!f.powerFired&&f.moveTimer>=spec.activeStart){f.powerFired=true;f.moveHitDone=true;f.buff=spec.buff;f.buffTimer=spec.buffTime;this._spawnShockwave(new THREE.Vector3(f.x,1.1,0),KITS[f.def.id].color,1.5);sound.playV3Impact?.(spec.fx,false);}
+        if(spec.buff&&!f.powerFired&&f.moveTimer>=spec.activeStart){f.powerFired=true;f.moveHitDone=true;f.buff=spec.buff;f.buffTimer=spec.buffTime;if(batchModule(f)){f.moveConfirmed=true;this.v3Events.push(f.def.id+":"+f.moveKey+":buff");if(["jetflight","stormflight"].includes(spec.buff)){f.grounded=false;f.y=Math.max(.06,f.y);f.vy=spec.leap||5.5;f.flightTarget=1.35;f.lungeLaunched=true;}}this._spawnShockwave(new THREE.Vector3(f.x,1.1,0),KITS[f.def.id].color,1.5);sound.playV3Impact?.(spec.fx,false);}
       }
       if(f.comboPlan?.length&&f.moveConfirmed&&f.moveTimer>=Math.max(spec?.activeStart+.055||.13,(spec?.duration||.3)*.58)){
         const next=f.comboPlan.shift();
@@ -1398,7 +1408,7 @@ export class KombatEngine3D {
           speed: 4.5, dirX: f.facing, scale: 1.3, life: 0.28,
         });
       }
-      if (!spec || f.moveTimer >= spec.duration+(spec.projectile&&f.comboPlan?.length&&!f.moveConfirmed ? .34 : 0)) {
+      if (!spec || f.moveTimer >= spec.duration+(spec.projectile&&f.comboPlan?.length&&!f.moveConfirmed ? .58 : 0)) {
         f.comboPlan=[];f.superSequence=false;f.moveKey=null;if(f.grounded)f.vx=0;
         f.actionState=f.grounded?"idle":"jump";
         if(!f.grounded){f.airAge=0;f.airDuration=(f.vy+Math.sqrt(f.vy*f.vy+2*BASE_GRAVITY*f.wp.gravityMult*f.y))/(BASE_GRAVITY*f.wp.gravityMult);}
@@ -1453,7 +1463,9 @@ export class KombatEngine3D {
     f.x = Math.max(ARENA_MIN_X, Math.min(ARENA_MAX_X, f.x));
 
     if(!f.grounded||f.vy>0){
-      const oldVy=f.vy;const g=BASE_GRAVITY*f.wp.gravityMult;
+      const flying=f.buffTimer>0&&["jetflight","stormflight"].includes(f.buff)&&["idle","jump","walk_fwd","walk_back","attack"].includes(f.actionState)&&!["SK_DIVE","SK_SKYFALL","VK_CRASH"].includes(f.moveKey);
+      if(flying){f.grounded=false;const aim=f.flightTarget||1.35;f.vy=THREE.MathUtils.clamp((aim-f.y)*9,-4,6);f.y=Math.max(.06,f.y+f.vy*motionDt);f.jumpPhase="hover";return;}
+      const oldVy=f.vy;const g=BASE_GRAVITY*f.wp.gravityMult*(f.batchJuggleGrace>0&&f.actionState==="knockdown_air"?.68:1);
       f.y+=f.vy*motionDt-.5*g*motionDt*motionDt;f.vy-=g*motionDt;f.airAge=(f.airAge||0)+motionDt;
       if(f.actionState==="jump"){
         f.jumpPhase=f.vy>1.2?"ascent":f.vy<-1.2?"descent":"apex";
@@ -1461,8 +1473,8 @@ export class KombatEngine3D {
       }
       if(f.y<=0&&f.vy<=0 || (f.actionState==="jump"&&f.airDuration>0&&!f.lungeLaunched&&f.airAge>=f.airDuration-1e-6)){
         const impactVy=f.vy;
-        if(f.actionState==="knockdown_air"){this._groundKnockdown(f,true);f.juggleCount=0;}
-        else if(f.rig.groundRest){this._landJump(f,impactVy,f.actionState==="attack"&&f.lungeLaunched);}
+        if(f.actionState==="knockdown_air"){if(f.batchJuggleGrace>0){f.y=f.vy=0;f.vx=0;f.grounded=true;f.actionState="hitstun";f.stunTimer=Math.max(.32,f.batchJuggleGrace);f.jumpPhase="ground";this._playAnim(f,"hit_mid",.06,true);}else this._groundKnockdown(f,true);f.juggleCount=0;}
+        else if(f.rig.groundRest){this._landJump(f,impactVy,f.actionState==="attack"&&(f.lungeLaunched||Boolean(batchModule(f)&&MOVE_SPECS[f.moveKey]?.power)));}
         else {f.y=f.vx=f.vy=0;f.grounded=true;f.actionState="land";f.stunTimer=.20;this._playAnim(f,"land",.04,true);sound.playLand?.(false);}
       }
     }
@@ -1500,14 +1512,15 @@ export class KombatEngine3D {
   // ================= BONE-ALIGNED HITBOXES & HURTBOXES =================
   _checkBoneHitbox(att, def) {
     if (att.actionState !== "attack" || att.moveHitDone || att.hp <= 0 || def.hp <= 0) return;
-    if (def.actionState === "knockdown_ground" || this._wakeProtected(def) || (def.actionState==="knockdown_air"&&(def.juggleCount||0)>=5)) return;
+    const chainedBatch=Boolean(batchModule(att)&&def.batchJuggleGrace>0&&def.batchJuggleOwner===att.side&&(att.comboPlan?.length||att.superSequence||att.combo>0));
+    if ((def.actionState === "knockdown_ground"&&!chainedBatch) || this._wakeProtected(def) || (def.actionState==="knockdown_air"&&(def.juggleCount||0)>=5&&!chainedBatch)) return;
     const spec = MOVE_SPECS[att.moveKey];
     if (!spec || att.moveTimer < spec.activeStart || att.moveTimer > spec.activeEnd) return;
 
-    if(spec.buff)return;
+    if(spec.buff||att.moveTimer<(att.nextMultiAt||0))return;
     if(spec.projectile){if(!att.powerFired){att.powerFired=true;this._spawnV3Projectile(att,def,spec);}return;}
     if(spec.field){
-      if(Math.abs(def.x-att.x)<=spec.range&&Math.abs(def.y-att.y)<(spec.finisher?3.2:2.35)){
+      if(Math.abs(def.x-att.x)<=spec.range&&Math.abs(def.y-att.y)<(chainedBatch?4.2:spec.finisher?3.2:2.35)){
         const target=this._getBoneWorldPos(def,"Chest",new THREE.Vector3());
         this._spawnShockwave(target,KITS[att.def.id]?.color||"#ffaa44",2.15,att.facing);
         this._applyV3Impact(att,def,spec,target);
@@ -1573,7 +1586,15 @@ export class KombatEngine3D {
     if(def.buffTimer>0&&def.buff==="counter"){
       def.buff=null;def.buffTimer=0;att.moveHitDone=true;this._beginV3Move(def,"IW_CLAW",true);att.actionState="hitstun";att.moveKey=null;att.comboPlan=[];att.stunTimer=.24;this._playAnim(att,"hit_mid",.025,true);sound.playV3Impact?.("claw",true);return;
     }
-    const protectedState=def.buffTimer>0&&["barrier","heatshield"].includes(def.buff);
+    const defense=def.buffTimer>0?def.buff:null;const defenseSpec=MOVE_SPECS[def.moveKey];
+    if(defenseSpec?.evade&&def.actionState==="attack"&&def.moveTimer<defenseSpec.duration*.52){att.moveHitDone=true;this.v3Events.push(def.def.id+":roll evade");this._spawnParticles(impactPos,9,"#ffffff",{speed:3,life:.24});return;}
+    if(defense==="rebound"||defense==="deflect"){
+      const key=defense==="rebound"?"MF_REBOUND_HIT":"VP_WAVE";def.buffTimer=0;def.buff=null;att.moveHitDone=true;att.comboPlan=[];att.superSequence=false;att.actionState="hitstun";att.stunTimer=.27;att.moveKey=null;this._playAnim(att,"hit_mid",.025,true);this._beginV3Move(def,key,true);this._spawnShockwave(impactPos,KITS[def.def.id].color,2.25);sound.playV3Impact?.(defense==="rebound"?"elastic":"guard",true);this.hitstopTimer=.045;this.lastHitstopMs=45;this.v3Events.push(def.def.id+":counter:"+key);return;
+    }
+    if(defense==="granite"||defenseSpec?.armor&&def.actionState==="attack"){
+      const chip=Math.max(1,Math.round(spec.damage*(defense==="granite"?.10:.28)));this._damage(def,chip,1);att.moveConfirmed=true;this._spawnShockwave(impactPos,"#8bcfff",1.7);this._spawnParticles(impactPos,10,"#a9c9e5",{speed:3,life:.27});sound.playV3Impact?.("rock",true);this.lastHitstopMs=35;this.hitstopTimer=.035;this.v3Events.push(def.def.id+":armor:"+chip);return;
+    }
+    const protectedState=def.buffTimer>0&&["barrier","heatshield","wingshield"].includes(def.buff);
     const blocked = protectedState || def.blocking && def.grounded;
 
     if (blocked) {
@@ -1601,10 +1622,13 @@ export class KombatEngine3D {
     }
 
     // CLEAN HIT!
+    const batchChain=Boolean(batchModule(att)&&att.comboPlan?.length);
+    if(batchModule(att)){def.batchJuggleGrace=batchChain?1.05:0;def.batchJuggleOwner=batchChain?att.side:0;}
     const atkMult = (att.def.baseAtk || 22) / 22;
     const dmg = Math.max(3, Math.round(spec.damage * atkMult * Math.max(.55,1-att.combo*.095) * (att.buff==="ignite"?1.13:1)));
     att.moveConfirmed=true;att.contactAt=att.moveTimer;this.v3Events.push(att.def.id+":"+att.moveKey+":hit");if(this.v3Events.length>100)this.v3Events.shift();
     this._damage(def,dmg);
+    batchModule(att)?.impact?.(att,def,spec,impactPos,this);
     att.meter = Math.min(100, att.meter + spec.meterGain);
     def.meter = Math.min(100, def.meter + Math.round(spec.meterGain * 0.6));
     att.combo++;
@@ -1641,10 +1665,10 @@ export class KombatEngine3D {
     }
     if(spec.trap){
       def.trapTime=.48;def.y=Math.max(.50,def.y);def.vx=0;def.vy=0;def.grounded=false;def.actionState="knockdown_air";def.juggleCount=(def.juggleCount||0)+1;this._playAnim(def,"hit_mid",.028,true);
-    }else if(spec.launchVy>0||!def.grounded||spec.knockdown){
+    }else if(spec.launchVy>0||!def.grounded||spec.knockdown&&!(batchModule(att)&&att.comboPlan?.length)){
       if(def.rig.groundRest&&(spec.launchVy>0||!def.grounded)){
         const wasAir=!def.grounded;def.juggleCount=wasAir?(def.juggleCount||0)+1:0;
-        const launch=spec.knockdown&&wasAir?Math.min(-2,def.vy):Math.max(2.8,Math.min(10.8,spec.launchVy||5.8)-(def.juggleCount||0)*.65);
+        const launch=spec.knockdown&&wasAir&&!batchChain?Math.min(-2,def.vy):Math.max(2.8,Math.min(batchChain?6.4:10.8,spec.launchVy||5.8)-(def.juggleCount||0)*(batchChain?.50:.65));
         this._launchKnockdown(def,att.facing,launch);def.vx=att.facing*(spec.knockdown?2.6:1.3);
       }else this._groundKnockdown(def);
     } else {
@@ -1666,18 +1690,21 @@ export class KombatEngine3D {
     f.moveHitDone=false;f.moveConfirmed=false;f.multiHits=0;f.nextMultiAt=0;f.powerFired=false;f.lastStrike=null;f.lungeLaunched=false;f.trailFrom=null;
     const opp=f===this.p1?this.p2:this.p1;
     if(f.grounded)f.vx=spec.backstep?-f.facing*spec.backstep:0;
-    if(chain&&!spec.field&&!spec.projectile&&!spec.buff&&!spec.zip&&f.grounded){
+    if(chain&&(!spec.field||batchModule(f)&&spec.range<3.2)&&!spec.projectile&&!spec.buff&&!spec.zip&&f.grounded){
       const gap=Math.abs(opp.x-f.x);f.vx=f.facing*Math.min(3.1,Math.max(0,(gap-.82)*5));
       if(opp.y>.25&&spec.airFollow){f.grounded=false;f.y=.025;f.vy=Math.max(4.2,Math.min(6.4,opp.vy+.8));f.lungeLaunched=true;}
     }
     if(chain&&spec.airFollow&&!f.grounded&&opp.y>.25){f.vy=Math.max(f.vy,3.0);f.lungeLaunched=true;}
     this._playAnim(f,spec.anim,this._strikeBlend(spec),true);
     const action=f.actions[f.currentAnim];if(action)action.setEffectiveTimeScale(action.getClip().duration/spec.duration);
+    batchModule(f)?.start?.(f,opp,this,spec,key);
+    if(batchModule(f))this.v3Events.push(f.def.id+":"+key+":start");
     if(spec.power)sound.playV3Whoosh?.(spec.fx||"punch");
     else sound.playV3Whoosh?.(spec.bone?.endsWith("Foot")?"kick":"punch");
     return true;
   }
   _spawnV3Projectile(att,def,spec){
+    if(isBatchProjectile(spec.projectile)){spawnBatchProjectile(this,att,def,spec);sound.playV3Whoosh?.(spec.fx);return;}
     const p=this._getBoneWorldPos(att,"R_Hand",new THREE.Vector3());
     const target=this._getBoneWorldPos(def,"Chest",new THREE.Vector3());
     const color=KITS[att.def.id]?.color||"#ff9933";
@@ -1689,7 +1716,7 @@ export class KombatEngine3D {
   }
   _updateV3Projectiles(dt){
     for(let i=this.v3Projectiles.length-1;i>=0;i--){
-      const q=this.v3Projectiles[i],old=q.g.position.clone();q.g.position.addScaledVector(q.velocity,dt);q.life-=dt;
+      const q=this.v3Projectiles[i];if(q.batch){if(updateBatchProjectile(this,q,dt)){this.fxGroup.remove(q.g);q.g.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});this.v3Projectiles.splice(i,1);}continue;}const old=q.g.position.clone();q.g.position.addScaledVector(q.velocity,dt);q.life-=dt;
       const p=this._getBoneWorldPos(q.def,"Chest",new THREE.Vector3()),d=q.g.position.clone().sub(old);
       const t=THREE.MathUtils.clamp(p.clone().sub(old).dot(d)/Math.max(.00001,d.lengthSq()),0,1);const closest=old.clone().addScaledVector(d,t);
       const hit=q.def.hp>0&&q.def.actionState!=="knockdown_ground"&&!this._wakeProtected(q.def)&&Math.hypot(closest.x-p.x,closest.y-p.y)<.52;
@@ -1698,7 +1725,7 @@ export class KombatEngine3D {
       else if(Math.random()<.5)this._spawnParticles(q.g.position,1,KITS[q.att.def.id]?.color||"#ffaa22",{speed:.7,life:.19,scale:.55});
     }
   }
-  _clearV3Projectiles(){for(const q of this.v3Projectiles||[]){this.fxGroup.remove(q.g);q.g.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});}this.v3Projectiles=[];}
+  _clearV3Projectiles(){for(const q of this.v3Projectiles||[]){if(q.att)q.att.hammerInFlight=false;this.fxGroup.remove(q.g);q.g.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});}this.v3Projectiles=[];}
   _updateV3BuffFx(f,dt){
     const active=f.buffTimer>0&&["barrier","heatshield"].includes(f.buff);
     if(active&&!f.shieldFx){f.shieldFx=new THREE.Mesh(new THREE.SphereGeometry(.94,20,12),new THREE.MeshBasicMaterial({color:KITS[f.def.id].color,transparent:true,opacity:.17,depthWrite:false,wireframe:true}));this.fxGroup.add(f.shieldFx);}
@@ -1873,7 +1900,7 @@ export class KombatEngine3D {
       p2Hp: this.p2.hp, p2DisplayHp: this.p2.displayHp, p2MaxHp: this.p2.maxHp, p2Meter: this.p2.meter,
       round: this.round, timer: this.timer, p1Wins: this.p1Wins, p2Wins: this.p2Wins,
       specialReady: this.p1.meter >= 100 || this.trainingMode,
-      p1Cooldowns:{...this.p1.cooldowns},p1Buff:this.p1.buff,p1BuffTimer:this.p1.buffTimer,
+      p1Cooldowns:{...this.p1.cooldowns},p1Move:this.p1.moveKey,p1Buff:this.p1.buff,p1BuffTimer:this.p1.buffTimer,
       p1Combo: this.p1.combo, p1ComboName: comboName, p2Combo: this.p2.combo,
     });
   }

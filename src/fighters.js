@@ -1,5 +1,5 @@
-// Four approved public playtest fighters.
-export const FACTIONS=[{id:"ALL",label:"ALL 4"}];
+// Ten approved fighters: existing four plus six Batch 1 combat integrations.
+export const FACTIONS=[{id:"ALL",label:"ALL 10"}];
 export const HEROES=[
   {
     "id": "web_slinger",
@@ -145,7 +145,13 @@ export const HEROES=[
       "desc": "Unleashes a blinding solar supernova engulfing the entire combat zone."
     },
     "synergyName": "THERMAL NOVA BURST"
-  }
+  },
+{"id": "red_mercenary", "name": "WHITE POOL", "realName": "Regenerating Mercenary", "role": "DUAL-BLADE MERCENARY", "faction": "BATCH1", "vfxStyle": "blade", "art": "assets/characters/portrait_red_mercenary.webp", "portrait": "assets/characters/portrait_red_mercenary.webp", "color": "#e8efff", "accent": "#ffffff", "desc": "Dual katanas, flash-step counterattacks and limited regeneration.", "baseHp": 158, "baseAtk": 24, "speed": 365, "jumpPower": 780, "attackRange": 118, "scale": 1, "skill1": {"name": "Regeneration", "short": "POWER", "cd": 3}, "skill2": {"name": "SIGNATURE", "short": "SPECIAL", "cd": 4}, "ult": {"name": "Whiteout", "desc": "Unleash the fighter’s signature ultimate."}, "synergyName": "Whiteout"},
+{"id": "apex_vector", "name": "MR F", "realName": "Elastic Specialist", "role": "ELASTIC TACTICIAN", "faction": "BATCH1", "vfxStyle": "elastic", "art": "assets/characters/portrait_apex_vector.webp", "portrait": "assets/characters/portrait_apex_vector.webp", "color": "#f75062", "accent": "#ffc3cf", "desc": "Elastic limbs, coiling grapples and oversized fist attacks.", "baseHp": 155, "baseAtk": 23, "speed": 357, "jumpPower": 780, "attackRange": 118, "scale": 1, "skill1": {"name": "Elastic Strike", "short": "POWER", "cd": 3}, "skill2": {"name": "SIGNATURE", "short": "SPECIAL", "cd": 4}, "ult": {"name": "Maximum Extension", "desc": "Unleash the fighter’s signature ultimate."}, "synergyName": "Maximum Extension"},
+{"id": "cragtitan", "name": "THE SUBSTANCE", "realName": "Blue Mineral Juggernaut", "role": "MINERAL JUGGERNAUT", "faction": "BATCH1", "vfxStyle": "rock", "art": "assets/characters/portrait_cragtitan.webp", "portrait": "assets/characters/portrait_cragtitan.webp", "color": "#609be9", "accent": "#8bcfff", "desc": "Blue mineral body, earth-shattering slams and boulder throwing.", "baseHp": 196, "baseAtk": 29, "speed": 325, "jumpPower": 780, "attackRange": 118, "scale": 1, "skill1": {"name": "Seismic Slam", "short": "POWER", "cd": 3}, "skill2": {"name": "SIGNATURE", "short": "SPECIAL", "cd": 4}, "ult": {"name": "Fault Line", "desc": "Unleash the fighter’s signature ultimate."}, "synergyName": "Fault Line"},
+{"id": "vanguard_prime", "name": "VANGUARD PRIME", "realName": "Kinetic Commander", "role": "HAMMER COMMANDER", "faction": "BATCH1", "vfxStyle": "hammer", "art": "assets/characters/portrait_vanguard_prime.webp", "portrait": "assets/characters/portrait_vanguard_prime.webp", "color": "#68aaff", "accent": "#97e2ff", "desc": "Armored kinetic warrior with a returning energy hammer.", "baseHp": 172, "baseAtk": 25, "speed": 348, "jumpPower": 780, "attackRange": 118, "scale": 1, "skill1": {"name": "Hammer Throw & Recall", "short": "POWER", "cd": 3}, "skill2": {"name": "SIGNATURE", "short": "SPECIAL", "cd": 4}, "ult": {"name": "Titan Impact", "desc": "Unleash the fighter’s signature ultimate."}, "synergyName": "Titan Impact"},
+{"id": "skywarden", "name": "SKYWARDEN", "realName": "Aerial Commander", "role": "WINGED INTERCEPTOR", "faction": "BATCH1", "vfxStyle": "sonic", "art": "assets/characters/portrait_skywarden.webp", "portrait": "assets/characters/portrait_skywarden.webp", "color": "#51c7da", "accent": "#b6faff", "desc": "Mechanical folding wings, sonic flight and energy disc.", "baseHp": 151, "baseAtk": 23, "speed": 380, "jumpPower": 780, "attackRange": 118, "scale": 1, "skill1": {"name": "Jet Flight", "short": "POWER", "cd": 3}, "skill2": {"name": "SIGNATURE", "short": "SPECIAL", "cd": 4}, "ult": {"name": "Stratosphere Strike", "desc": "Unleash the fighter’s signature ultimate."}, "synergyName": "Stratosphere Strike"},
+{"id": "volt_king", "name": "VOLT-KING", "realName": "Storm Sovereign", "role": "THUNDER WARLORD", "faction": "BATCH1", "vfxStyle": "lightning", "art": "assets/characters/portrait_volt_king.webp", "portrait": "assets/characters/portrait_volt_king.webp", "color": "#eac75f", "accent": "#83daff", "desc": "Storm-forged armor, battle-axe and crackling lightning powers.", "baseHp": 185, "baseAtk": 28, "speed": 340, "jumpPower": 780, "attackRange": 118, "scale": 1, "skill1": {"name": "Storm Cleave", "short": "POWER", "cd": 3}, "skill2": {"name": "SIGNATURE", "short": "SPECIAL", "cd": 4}, "ult": {"name": "Crown of the Storm", "desc": "Unleash the fighter’s signature ultimate."}, "synergyName": "Crown of the Storm"}
 ];
 export const ALL_FIGHTERS=HEROES;
 export const FIGHTER_BY_ID=Object.fromEntries(HEROES.map(f=>[f.id,f]));
@@ -204,7 +210,13 @@ export const FIGHTER_PROFILES={
   "pyronova": {
     "archetype": "ELEMENTAL",
     "quote": "Step into the inferno and you burn!"
-  }
+  },
+"red_mercenary":{"archetype": "DUAL-BLADE MERCENARY", "quote": "Dual katanas, flash-step counterattacks and limited regeneration."},
+"apex_vector":{"archetype": "ELASTIC TACTICIAN", "quote": "Elastic limbs, coiling grapples and oversized fist attacks."},
+"cragtitan":{"archetype": "MINERAL JUGGERNAUT", "quote": "Blue mineral body, earth-shattering slams and boulder throwing."},
+"vanguard_prime":{"archetype": "HAMMER COMMANDER", "quote": "Armored kinetic warrior with a returning energy hammer."},
+"skywarden":{"archetype": "WINGED INTERCEPTOR", "quote": "Mechanical folding wings, sonic flight and energy disc."},
+"volt_king":{"archetype": "THUNDER WARLORD", "quote": "Storm-forged armor, battle-axe and crackling lightning powers."}
 };
 export function getSpecialForFighter(fighter){const base=SPECIAL_BY_STYLE[fighter.vfxStyle]||SPECIAL_BY_STYLE.kinetic;return {...base,label:fighter.skill1?.name||base.label};}
 export function getFighterProfile(f) {

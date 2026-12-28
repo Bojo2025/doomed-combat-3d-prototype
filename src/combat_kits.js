@@ -1,5 +1,6 @@
 import * as THREE from "../vendor/three.module.min.js";
-export const FIGHTER_IDS=["ironwolf","prism_veil","pyronova","web_slinger"];
+import {batchKits,batchSpecs} from "./batch1_combat.js";
+export const FIGHTER_IDS=["ironwolf","prism_veil","pyronova","web_slinger",...Object.keys(batchKits)];
 const moves={
  ironwolf:{color:"#ff9a4b",powers:[
   ["IW_LUNGE","Feral Lunge","claw",2.0],["IW_UP","Raptor Uppercut","launch",2.8],
@@ -30,7 +31,7 @@ const moves={
   passive:"Four mechanical limbs deploy for strikes and automatically brace when blocking.",
   intro:"My next move is already calculated.",voice:["Silk zip!","Net deployed!","Anchor locked!","Arms online!"],finisher:"Threadstorm!"},
 };
-export const KITS=moves;
+export const KITS={...moves,...batchKits};
 export function makePowerSpecs(base){
  const p=(key,anim,duration,start,end,damage,opts={})=>({...(base[key]||base.HP),anim,duration,activeStart:start,activeEnd:end,damage,meterGain:7,chip:2,hitstop:.047,knockback:2.1,hitZone:"mid",bone:"R_Hand",reach:1.05,knockdown:false,launchVy:0,isSuper:false,power:true,...opts});
  return {
@@ -61,7 +62,8 @@ export function makePowerSpecs(base){
   WS_QUAD:p("HP","mech_burst",.39,.10,.29,11,{advance:2.3,mech:true,multi:2,fx:"mech"}),
   WS_MECH:p("HP","mech_burst",.27,.075,.21,10,{advance:3.3,mech:true,fx:"mech"}),
   WS_MECH2:p("HP","hook",.25,.06,.19,10,{advance:3.8,mech:true,fx:"mech"}),
-  WS_SLAM:p("HP","cast_burst",.43,.13,.31,17,{field:true,range:2.3,mech:true,knockdown:true,fx:"web",finisher:true})
+  WS_SLAM:p("HP","cast_burst",.43,.13,.31,17,{field:true,range:2.3,mech:true,knockdown:true,fx:"web",finisher:true}),
+  ...batchSpecs(p)
  };
 }
 // Authored full-body power cast variants derived from base skeletal poses, not copied game animation.

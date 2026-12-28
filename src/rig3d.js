@@ -12,6 +12,8 @@ export const GLB_FIGHTER_MODELS = {
   ironwolf: "assets/models/ironwolf.glb",
   prism_veil: "assets/models/prism_veil.glb",
   pyronova: "assets/models/pyronova.glb",
+  red_mercenary:"assets/models/red_mercenary.glb", apex_vector:"assets/models/apex_vector.glb", cragtitan:"assets/models/cragtitan.glb",
+  vanguard_prime:"assets/models/vanguard_prime.glb", skywarden:"assets/models/skywarden.glb", volt_king:"assets/models/volt_king.glb",
 };
 
 // The supplied meshes were authored in different directions. Normalize their
@@ -73,7 +75,7 @@ export async function preloadFighterModels(fighterIds = []) {
         return Promise.resolve(s);
       }
       if (_glbPromiseCache.has(id)) return _glbPromiseCache.get(id);
-      const url = GLB_FIGHTER_MODELS[id] + "?v=combat-v3-playtest5-20261228";
+      const url = GLB_FIGHTER_MODELS[id] + "?v=combat-v6-batch1-r3-20261228";
       const p = new Promise((resolve, reject) => {
         _gltfLoader.load(
           url,
@@ -109,7 +111,7 @@ function buildGlbFighterRig3D(fighter, wp) {
   model.rotation.y += forwardYaw;
   rootGroup.add(model);
 
-  const realism = ["ironwolf","prism_veil","pyronova","web_slinger"].includes(id);
+  const realism = Boolean(GLB_FIGHTER_MODELS[id]);
   const isRocky = id === "cragtitan" || id === "crag_warden";
   const bones = {};
   const boneRest = {};
