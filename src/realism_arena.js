@@ -4,8 +4,8 @@ let mats=null, hdr=null;
 export async function prepareRealism(engine){
  if(mats&&hdr){engine.scene.environment=hdr.texture;return;}
  const tl=new THREE.TextureLoader();
- const image=async(name,srgb=false)=>{const t=await tl.loadAsync('assets/realism/'+name+'.jpg');if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(9,4);t.anisotropy=Math.min(8,engine.renderer.capabilities.getMaxAnisotropy());return t;};
- const [map,normalMap,roughnessMap,aoMap,metalColor,metalNormal,metalRough,metalMetallic,h]=await Promise.all([image('diff',true),image('nor_gl'),image('rough'),image('ao'),image('metal_color',true),image('metal_normal'),image('metal_rough'),image('metal_metallic'),new RGBELoader().loadAsync('assets/realism/hdr.hdr')]);
+ const image=async(name,srgb=false)=>{const t=await tl.loadAsync('assets/realism/'+name+'.jpg?v=combat-v3-playtest4-20261228').catch(e=>{throw new Error('Arena texture '+name+' failed: '+(e.message||e.type||'asset error'));});if(srgb)t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(9,4);t.anisotropy=Math.min(8,engine.renderer.capabilities.getMaxAnisotropy());return t;};
+ const [map,normalMap,roughnessMap,aoMap,metalColor,metalNormal,metalRough,metalMetallic,h]=await Promise.all([image('diff',true),image('nor_gl'),image('rough'),image('ao'),image('metal_color',true),image('metal_normal'),image('metal_rough'),image('metal_metallic'),new RGBELoader().loadAsync('assets/realism/hdr.hdr?v=combat-v3-playtest4-20261228')]);
  for(const t of [metalColor,metalNormal,metalRough,metalMetallic])t.repeat.set(1,1);
  h.mapping=THREE.EquirectangularReflectionMapping;
  const pm=new THREE.PMREMGenerator(engine.renderer);hdr=pm.fromEquirectangular(h);pm.dispose();h.dispose();

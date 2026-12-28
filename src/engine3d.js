@@ -5,12 +5,12 @@
 // ============================================================================
 import * as THREE from "../vendor/three.module.min.js";
 import { RoomEnvironment } from "../vendor/RoomEnvironment.js";
-import { buildFighterRig3D, getFighterWeightProfile, preloadFighterModels, hasGlbModel } from "./rig3d.js?v=combat-v3-polish2-20261227";
-import { ANIMATION_CLIPS, LOOPING_STATES, buildClipsForRig } from "./animations3d.js?v=combat-v3-polish2-20261227";
+import { buildFighterRig3D, getFighterWeightProfile, preloadFighterModels, hasGlbModel } from "./rig3d.js?v=combat-v3-playtest4-20261228";
+import { ANIMATION_CLIPS, LOOPING_STATES, buildClipsForRig } from "./animations3d.js?v=combat-v3-playtest4-20261228";
 import { sound } from "./audio.js";
-import {applyMocapClips,plantFeet} from "./realism_motion.js?v=combat-v3-polish2-20261227";
+import {applyMocapClips,plantFeet} from "./realism_motion.js?v=combat-v3-playtest4-20261228";
 import {KITS,makePowerSpecs,addPowerClips,initV3Fighter,updateV3Visual} from "./combat_kits.js";
-import {prepareRealism,dressArena} from "./realism_arena.js";
+import {prepareRealism,dressArena} from "./realism_arena.js?v=combat-v3-playtest4-20261228";
 
 const ARENA_MIN_X = -6.8;
 const ARENA_MAX_X = 6.8;
@@ -462,7 +462,7 @@ export class KombatEngine3D {
     const rig = buildFighterRig3D(fighterDef);
     const mixer = new THREE.AnimationMixer(rig.rootGroup);
     const clips = addPowerClips(rig,applyMocapClips(rig,buildClipsForRig(rig)));
-    const actions = {};
+    const actions = {}, poseSamplers = {};
     for (const [name, clip] of Object.entries(clips)) {
       const act = mixer.clipAction(clip);
       if (LOOPING_STATES.has(name)) {
@@ -472,6 +472,10 @@ export class KombatEngine3D {
         act.clampWhenFinished = true;
       }
       actions[name] = act;
+      poseSamplers[name] = clip.tracks.map(track=>{
+        const [bone,prop]=track.name.split(".");
+        return {bone:rig.bones[bone],prop,ip:track.createInterpolant()};
+      }).filter(s=>s.bone&&(s.prop==="quaternion"||s.prop==="position"));
     }
 
     const maxHp = Math.round((fighterDef.baseHp || 150) * (fighterDef.id === "lord_doom" ? 1.25 : 1.0));
@@ -482,6 +486,7 @@ export class KombatEngine3D {
       wp: rig.groundRest?{...rig.weightProfile, walkSpeed:fighterDef.id==="web_slinger"?3.15:fighterDef.id==="prism_veil"?2.9:2.65,jumpVel:fighterDef.id==="pyronova"?9.15:8.8,gravityMult:1}:rig.weightProfile,
       mixer,
       actions,
+      poseSamplers,
       currentAnim: null,
       stateHistory: [],
       x: startX,
@@ -573,6 +578,12 @@ export class KombatEngine3D {
   _stepMixer(f,dt){
     f.mixer.timeScale=1;
     f.mixer.update(dt);
+    // Mixer time is authoritative; evaluate full local poses on the actual registered
+    // bones every tick, including constant tracks. IK may have overwritten them last frame.
+    const active=f.actions[f.currentAnim];
+    if(active)for(const {bone,prop,ip} of f.poseSamplers[f.currentAnim]||[]){
+      bone[prop].fromArray(ip.evaluate(active.time));
+    }
     const tr=f.animBlend;
     if(tr){
       tr.t+=dt;const x=THREE.MathUtils.clamp(tr.t/tr.duration,0,1);
@@ -1162,6 +1173,7 @@ export class KombatEngine3D {
       if (this.queuedAttackTimer <= 0) this.queuedAttack = null;
     }
     if (!this._canAct(f)) {
+      if(f.actionState==="blockstun")f.blocking=this.blockHeld&&f.grounded;
       if(f.actionState==="attack"&&f.moveConfirmed&&this.queuedAttack&&!f.comboPlan?.length&&f.moveTimer>Math.max(.095,(MOVE_SPECS[f.moveKey]?.activeStart||.06)+.035)){
         const cmd=this.queuedAttack;this.queuedAttack=null;this.queuedAttackTimer=0;
         if(!["DODGE","SPECIAL","COMBO1","COMBO2"].includes(cmd)&&this._startAttack(f,cmd))return;
@@ -1397,8 +1409,10 @@ export class KombatEngine3D {
       f.vx *= Math.pow(0.06, dt);
       if (f.stunTimer <= 0) {
         f.vx = 0;
-        f.actionState = f.grounded?"idle":"jump";
-        this._playAnim(f, f.grounded?"idle":"jump", 0.055);
+        const holdGuard=f.actionState==="blockstun"&&f.grounded&&(f.side===1?this.blockHeld:f.blocking);
+        f.actionState = holdGuard?"block":f.grounded?"idle":"jump";
+        f.blocking=holdGuard;
+        this._playAnim(f, holdGuard?(f.crouching&&f.actions.low_block?"low_block":"block"):f.grounded?"idle":"jump", 0.055);
       }
     } else if (f.actionState === "land") {
       f.stunTimer -= dt;
@@ -1560,10 +1574,15 @@ export class KombatEngine3D {
       def.buff=null;def.buffTimer=0;att.moveHitDone=true;this._beginV3Move(def,"IW_CLAW",true);att.actionState="hitstun";att.moveKey=null;att.comboPlan=[];att.stunTimer=.24;this._playAnim(att,"hit_mid",.025,true);sound.playV3Impact?.("claw",true);return;
     }
     const protectedState=def.buffTimer>0&&["barrier","heatshield"].includes(def.buff);
-    const blocked = protectedState || def.blocking && def.grounded && !(spec.hitZone === "low" && !def.crouching);
+    const blocked = protectedState || def.blocking && def.grounded;
 
     if (blocked) {
-      this._damage(def,protectedState?Math.max(0,Math.round(spec.chip*.25)):spec.chip,1);
+      // Normals are fully guarded; damaging powers/supers inflict at most 10–15% chip.
+      const chip=(spec.power||spec.isSuper)&&spec.damage>0?Math.max(1,Math.floor(spec.damage*.12)):0;
+      const guardedDamage=protectedState?Math.floor(chip*.5):chip;
+      if(guardedDamage>0)this._damage(def,guardedDamage,1);
+      this.v3Events.push("block:"+def.def.id+":"+guardedDamage);
+      if(this.v3Events.length>100)this.v3Events.shift();
       att.comboPlan=[];att.superSequence=false;
       def.vx = att.facing * spec.knockback * 0.6;
       def.actionState = "blockstun"; def.stunTimer = .24; def.moveKey=null;
@@ -1572,8 +1591,12 @@ export class KombatEngine3D {
       this.lastHitstopMs = 45;
       this.camShake = Math.max(this.camShake, 0.08);
       sound.playBlockHeavy?.();
-      this._spawnParticles(impactPos, 8, "#88ddff", { speed: 4.0, dirX: att.facing, life: 0.22 });
-      this._spawnShockwave(impactPos, "#66ccff", 1.2);
+      this.impactLight.position.set(impactPos.x,impactPos.y,impactPos.z+.45);
+      this.impactLight.color.set("#27dfff"); this.impactLightDecay=.75;
+      this._spawnParticles(impactPos, 12, "#88eeff", { speed: 4.6, dirX: -att.facing, life: 0.24 });
+      this._spawnShockwave(impactPos, "#36dfff", 1.5);
+      this._showBanner("BLOCK",guardedDamage?("CHIP "+guardedDamage):"NO DAMAGE","#72edff",420);
+      this._emitHud();
       return;
     }
 

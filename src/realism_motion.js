@@ -15,7 +15,7 @@ export function applyMocapClips(rig, clips){
  }
  for(const n in CHILD){if(rest[n]&&rest[CHILD[n]])dirs[n]=rest[CHILD[n]].p.clone().sub(rest[n].p).normalize();}
  rig.groundRest={};
- for(const s of ['Left','Right'])rig.groundRest[s]={height:rest[s+'Foot'].p.y, q:rest[s+'Foot'].q.clone()};
+ for(const s of ['Left','Right'])rig.groundRest[s]={height:rest[s+'Foot'].p.y, q:rest[s+'Foot'].q.clone(), position:rest[s+'Foot'].p.clone()};
  // Add capture-based variants without changing the baseline's input timing.
  clips.dodge=clips.dash.clone();clips.dodge.name='dodge';
  if(!clips.hook){clips.hook=clips.heavy_punch.clone();clips.hook.name='hook';}
@@ -45,13 +45,13 @@ export function applyMocapClips(rig, clips){
   const walking=name.startsWith('walk')||name==='dash', jumping=name.startsWith('jump')||name==='land', kicking=name.includes('kick')||name==='air_knee', punching=name.includes('punch')||name==='hook'||name==='uppercut'||name==='feral_lunge';
   const defense=['block','low_block','block_stun'].includes(name),reaction=name.startsWith('hit_')||name==='knockdown_ground'||name==='getup';
   function weight(bn,t){
-   let w=name==='idle'?.24:walking?(LEG.test(bn)?.85:ARM.test(bn)?.06:.48):jumping?(LEG.test(bn)?.78:ARM.test(bn)?.28:.52):kicking?(LEG.test(bn)?.8:ARM.test(bn)?.12:.48):punching?(ARM.test(bn)?((name==='light_punch'&&bn.startsWith('Left'))||(name!=='light_punch'&&bn.startsWith('Right'))?.85:.2):LEG.test(bn)?.24:.62):.32;
+   let w=name==='idle'?.24:walking?(LEG.test(bn)?.35:ARM.test(bn)?.06:.48):jumping?(LEG.test(bn)?.78:ARM.test(bn)?.28:.52):kicking?(LEG.test(bn)?.8:ARM.test(bn)?.12:.48):punching?(ARM.test(bn)?((name==='light_punch'&&bn.startsWith('Left'))||(name!=='light_punch'&&bn.startsWith('Right'))?.85:.2):LEG.test(bn)?.24:.62):.32;
    // Human capture contribution remains visible without flattening the authored deep knee tuck.
    if(jumping)w=LEG.test(bn)?.27:ARM.test(bn)?.30:.36;
    if(name==='jump_load'||name==='land')w=LEG.test(bn)?.22:.30;
    if(name==='air_knee'||name==='air_punch'||name==='feral_lunge'||name==='uppercut')w=ARM.test(bn)?.35:LEG.test(bn)?.20:.32;
    if(name==='hook')w=ARM.test(bn)?.48:LEG.test(bn)?.18:.46;
-   if(defense)w=ARM.test(bn)?.48:LEG.test(bn)?.14:.28;
+   if(defense)w=ARM.test(bn)?.10:LEG.test(bn)?.08:.20;
    if(reaction)w=name==='getup'?(LEG.test(bn)?.12:ARM.test(bn)?.10:.14):name==='knockdown_ground'?.27:.28;
    if(name==='low_kick')w=LEG.test(bn)?.18:.12;
    if(name==='crouch')w=LEG.test(bn)?.50:ARM.test(bn)?.1:.36;
@@ -127,13 +127,13 @@ function aim(b,child,target){
  b.quaternion.copy(parent.invert().multiply(next).normalize());
  b.updateMatrixWorld(true);
 }
-function solveLeg(f,s,anchor){
+function solveLeg(f,s,anchor,forwardPole=false){
  const hip=f.rig.bones[s+'UpperLeg'], knee=f.rig.bones[s+'LowerLeg'], foot=f.rig.bones[s+'Foot'];
  const h=wp(hip),k=wp(knee),a=wp(foot);
  const l1=h.distanceTo(k),l2=k.distanceTo(a);
  const delta=anchor.clone().sub(h),rawLen=delta.length(),length=THREE.MathUtils.clamp(rawLen,.03,l1+l2-.005),axis=delta.normalize();
  const target=h.clone().addScaledVector(axis,length);
- let pole=k.clone().sub(h);pole.addScaledVector(axis,-pole.dot(axis));
+ let pole=forwardPole?new THREE.Vector3(f.facing,0,0):k.clone().sub(h);pole.addScaledVector(axis,-pole.dot(axis));
  if(pole.lengthSq()<.00001)pole.set(f.facing,0,0).addScaledVector(axis,-f.facing*axis.x);
  pole.normalize();
  const x=(l1*l1-l2*l2+length*length)/(2*length),y=Math.sqrt(Math.max(0,l1*l1-x*x));
@@ -155,6 +155,31 @@ export function plantFeet(f,dt=1/60){
  const walk=state==='walk_fwd'||state==='walk_back';
  const action=f.actions[f.currentAnim], clip=action?.getClip(),phase=action?((action.time/clip.duration)%1):0;
  let sides=['Left','Right'];
+ if(walk&&f.rig.groundRest.Left.position){
+  // Distance-synchronised alternating gait. For the stance portion, the world
+  // contact point stays constant as the fighter moves; the swing foot clears
+  // the ground and lands ahead. Use the authored pose for hips/spine/arms.
+  const rate=action?.getEffectiveTimeScale()||1;
+  const period=(clip?.duration||.62)/Math.max(.5,rate);
+  const direction=Math.sign(f.vx)||f.facing;
+  const stride=Math.min(1.12,Math.abs(f.vx)*period*.52);
+  for(const [i,s] of ['Left','Right'].entries()){
+   const u=(phase+i*.5)%1,stance=u<.52;
+   const t=stance?u/.52:(u-.52)/.48;
+   const travel=stance?.5-t:-.5+(t*t*(3-2*t));
+   const r=f.rig.groundRest[s],current=wp(f.rig.bones[s+'Foot']);
+   const anchor=new THREE.Vector3(f.x+direction*stride*travel,r.height+(stance?0:.20*Math.sin(Math.PI*t)), -f.facing*r.position.x);
+   const h=wp(f.rig.bones[s+'UpperLeg']),k=wp(f.rig.bones[s+'LowerLeg']);
+   const reach=h.distanceTo(k)+k.distanceTo(current)-.065;
+   const horizontal=Math.hypot(h.x-anchor.x,h.z-anchor.z);
+   const allowed=Math.sqrt(Math.max(.055,reach*reach-horizontal*horizontal));
+   if(h.y-anchor.y>allowed){f.rig.bones.Hips.position.y-=Math.min(.20,h.y-anchor.y-allowed)*gain;root.updateMatrixWorld(true);}
+   // Preserve the visible incoming transition, then converge on the exact stance/swing target.
+   anchor.lerp(current,1-gain);
+   f.plantError=Math.max(f.plantError,solveLeg(f,s,anchor,true));
+  }
+  f.plants={};return;
+ }
  if(walk){
   const cmu=clip?.userData?.feet;
   if(cmu){const sample=cmu[Math.min(cmu.length-1,Math.floor(phase*(cmu.length-1)))];sides=[sample[0]<=sample[1]?'Left':'Right'];}
@@ -165,14 +190,14 @@ export function plantFeet(f,dt=1/60){
   const foot=f.rig.bones[s+'Foot'],current=wp(foot);
   let anchor=f.plants[s];
   if(!anchor||Math.abs(anchor.x-f.x)>1.0){anchor=current.clone();anchor.y=f.rig.groundRest[s].height;f.plants[s]=anchor;}
-  const h=wp(f.rig.bones[s+"UpperLeg"]), k=wp(f.rig.bones[s+"LowerLeg"]);const reach=h.distanceTo(k)+k.distanceTo(current)-.008;
+  const h=wp(f.rig.bones[s+"UpperLeg"]), k=wp(f.rig.bones[s+"LowerLeg"]);const reach=h.distanceTo(k)+k.distanceTo(current)-(['idle','block','crouch'].includes(state) ? .065 : .008);
   const horizontal=Math.hypot(h.x-anchor.x,h.z-anchor.z),vertical=h.y-anchor.y;
   const maxY=Math.sqrt(Math.max(.04,reach*reach-horizontal*horizontal));
   if(vertical>maxY){f.rig.bones.Hips.position.y-=gain*Math.min(.17,vertical-maxY+.002);root.updateMatrixWorld(true);}
   // Fade the IK solution back in after get-up, hitstun and landing rather than snapping knees to anchors.
   const joints=gain<1?[f.rig.bones[s+'UpperLeg'],f.rig.bones[s+'LowerLeg'],foot]:null;
   const prior=joints?.map(b=>b.quaternion.clone());
-  const error=solveLeg(f,s,anchor);
+  const error=solveLeg(f,s,anchor,['idle','block','crouch','land','jump_load'].includes(state));
   if(joints){joints.forEach((b,i)=>b.quaternion.copy(prior[i].slerp(b.quaternion,gain)));root.updateMatrixWorld(true);}
 
   f.plantError=Math.max(f.plantError||0,error);

@@ -2,11 +2,11 @@
 // DOOMED COMBAT v0.6 — UI Controller, Character Select, 8-Way Multi-Touch & Keyboard
 // ============================================================================
 
-import { HEROES, FACTIONS, PROTOTYPE_FALLBACK, ALL_FIGHTERS, FIGHTER_BY_ID, getSpecialForFighter, getFighterProfile } from "./fighters.js?v=combat-v3-polish2-20261227";
+import { HEROES, FACTIONS, PROTOTYPE_FALLBACK, ALL_FIGHTERS, FIGHTER_BY_ID, getSpecialForFighter, getFighterProfile } from "./fighters.js?v=combat-v3-playtest4-20261228";
 import { STAGES, STAGE_BY_ID } from "./stages.js";
 import {KITS,FIGHTER_IDS} from "./combat_kits.js";
 import {icon,CONTROL_DESCS} from "./combat_icons.js";
-import { KombatEngine } from "./engine3d.js?v=combat-v3-polish2-20261227";
+import { KombatEngine } from "./engine3d.js?v=combat-v3-playtest4-20261228";
 import { sound } from "./audio.js";
 
 sound.installUnlockListeners();
@@ -171,12 +171,13 @@ function renderRoster() {
 }
 
 function updateSelectPreview() {
-  const p1 = FIGHTER_BY_ID[state.p1Id] || FIGHTER_BY_ID.ironwolf
-  const p2 = FIGHTER_BY_ID[state.p2Id] || FIGHTER_BY_ID.prism_veil
+  const p1 = FIGHTER_BY_ID[state.p1Id] || FIGHTER_BY_ID.ironwolf;
+  const p2 = FIGHTER_BY_ID[state.p2Id] || FIGHTER_BY_ID.prism_veil;
   const sp1 = getSpecialForFighter(p1);
   const sp2 = getSpecialForFighter(p2);
 
   document.getElementById("p1-preview-img").src = p1.portrait;
+  document.getElementById("p1-preview-img").alt = p1.name + " portrait";
   document.getElementById("p1-preview-name").textContent = p1.name;
   document.getElementById("p1-preview-power").textContent = "SUPER: " + (KITS[p1.id]?.super[0]||sp1.label);
   const pr1 = getFighterProfile(p1);
@@ -184,6 +185,7 @@ function updateSelectPreview() {
   if (s1El) s1El.innerHTML = '<span class="arch-pill">' + pr1.archetype + '</span><span class="stat-chip">PWR<span class="stat-bar pwr"><i style="width:' + pr1.pwr + '%"></i></span></span><span class="stat-chip">SPD<span class="stat-bar spd"><i style="width:' + pr1.spd + '%"></i></span></span><span class="stat-chip">ARM<span class="stat-bar arm"><i style="width:' + pr1.arm + '%"></i></span></span>';
 
   document.getElementById("p2-preview-img").src = p2.portrait;
+  document.getElementById("p2-preview-img").alt = p2.name + " portrait";
   document.getElementById("p2-preview-name").textContent = p2.name;
   document.getElementById("p2-preview-power").textContent =
     p2.isBoss ? "5 BOSS POWERS" : "SUPER: " + (KITS[p2.id]?.super[0]||sp2.label);
@@ -745,6 +747,7 @@ function syncKeyboardJoystick() {
 
 window.addEventListener("keydown", (e) => {
   if (!screens.fight.classList.contains("active")) return;
+  if (["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Space"].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
   sound.unlock();
   keysDown.add(e.code);
@@ -767,9 +770,11 @@ window.addEventListener("keydown", (e) => {
 
 window.addEventListener("keyup", (e) => {
   keysDown.delete(e.code);
-  if (e.code === "ShiftLeft" || e.code === "ShiftRight" || e.code === "Semicolon") engine.setBlock(false);
+  if (e.code === "ShiftLeft" || e.code === "ShiftRight" || e.code === "Semicolon") engine.setBlock(keysDown.has("ShiftLeft") || keysDown.has("ShiftRight") || keysDown.has("Semicolon"));
   syncKeyboardJoystick();
 });
+
+window.addEventListener("blur",()=>{keysDown.clear();engine.setBlock(false);syncKeyboardJoystick();});
 
 // Expose engine & sound on window for automated Playwright verification
 window.__doomedKombat = { engine, state, sound, launchCurrentFight, openSelect };
@@ -795,6 +800,10 @@ window.__dc = { engine, sound };
 function launchPilot(swap=false,versus=false){
  state.mode=versus?"versus":"training";state.p1Id=swap?"prism_veil":"ironwolf";state.p2Id=swap?"ironwolf":"prism_veil";state.stageId="iron_citadel";launchCurrentFight();
 }
+const titleControls = document.getElementById("title-controls");
+document.getElementById("btn-title-controls").addEventListener("click",()=>titleControls.showModal());
+for(const id of ["btn-controls-close","btn-controls-done"]) document.getElementById(id).addEventListener("click",()=>titleControls.close());
+titleControls.addEventListener("click",e=>{if(e.target===titleControls){const r=titleControls.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom) titleControls.close();}});
 document.getElementById("btn-realism-pilot").addEventListener("click",()=>openSelect("training"));
 document.getElementById("btn-realism-swap").addEventListener("click",()=>openSelect("versus"));
 document.getElementById("btn-realism-versus").addEventListener("click",()=>launchPilot(false,true));

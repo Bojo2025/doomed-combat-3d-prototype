@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>DOOMED COMBAT 3D — Bojo Solutions</title>
   <link rel="icon" type="image/png" href="assets/icon-512.png" />
-  <link rel="stylesheet" href="styles/kombat.css?v=combat-v3-polish2-20261227" />
+  <link rel="stylesheet" href="styles/kombat.css?v=combat-v3-playtest4-20261228" />
 </head>
 <body>
   <div id="game-shell">
@@ -32,6 +32,7 @@
           <button id="btn-realism-pilot" class="btn-3d btn-primary">CHOOSE FIGHTER • TRAINING</button>
           <button id="btn-realism-swap" class="btn-3d btn-training">CHOOSE FIGHTER • VERSUS AI</button>
           <button id="btn-realism-versus" class="btn-3d btn-secondary">QUICK MATCH • IRONWOLF VS VANISH</button>
+          <button id="btn-title-controls" class="btn-3d btn-secondary">CONTROLS</button>
 
 
 
@@ -40,6 +41,19 @@
         </div>
         <div id="player-records-bar" class="records-bar"></div>
       </div>
+      <dialog id="title-controls" aria-labelledby="controls-heading">
+        <div class="controls-heading"><h2 id="controls-heading">CONTROLS</h2><button id="btn-controls-close" aria-label="Close controls">✕</button></div>
+        <div class="controls-rows">
+          <div><span>Move / jump / crouch</span><kbd>↑ ↓ ← →</kbd><small>W A S D also works; combine ↑ + ←/→ to jump diagonally.</small></div>
+          <div><span>Light / heavy punch</span><kbd>I / O</kbd></div>
+          <div><span>High / low kick</span><kbd>Q / E</kbd></div>
+          <div><span>Guard (hold)</span><kbd>SHIFT</kbd></div>
+          <div><span>Special powers / combos</span><kbd>1–4 / 5–6</kbd></div>
+          <div><span>Super (full meter)</span><kbd>SPACE</kbd></div>
+        </div>
+        <p class="controls-touch"><strong>TOUCH:</strong> Drag the left 8-way joystick; tap the right attack, power and combo icons. Hold the shield icon to guard. Double-flick left/right to dash.</p>
+        <button id="btn-controls-done" class="btn-fight">GOT IT</button>
+      </dialog>
     </section>
 
     <!-- ==================== CHARACTER SELECT SCREEN ==================== -->
@@ -298,6 +312,6 @@
     </section>
   </div>
 
-  <script type="module" src="src/app.js?v=combat-v3-polish2-20261227"></script>
+  <script type="module" src="src/app.js?v=combat-v3-playtest4-20261228"></script>
 </body>
 </html>
