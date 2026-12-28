@@ -76,7 +76,7 @@ export async function preloadFighterModels(fighterIds = []) {
         return Promise.resolve(s);
       }
       if (_glbPromiseCache.has(id)) return _glbPromiseCache.get(id);
-      const url = GLB_FIGHTER_MODELS[id] + "?v=combat-v7-20261228";
+      const url = GLB_FIGHTER_MODELS[id] + (id==="apex_vector"?"?v=combat-v72-20261228":"?v=combat-v7-20261228");
       const p = new Promise((resolve, reject) => {
         _gltfLoader.load(
           url,
@@ -213,6 +213,15 @@ function buildGlbFighterRig3D(fighter, wp) {
     }
   }
 
+  // Mr F's GLB has a 180-degree bind Hips rotation that cancels the model's
+  // forward correction. Store real normalized world bind bases per bone,
+  // without changing mesh orientation or the authored skin bind matrices.
+  if(id==="apex_vector"){
+    rootGroup.updateMatrixWorld(true);
+    for(const [name,r] of Object.entries(boneRest)){
+      r.combatBasis=bones[name].getWorldQuaternion(new THREE.Quaternion());
+    }
+  }
   return {
     rootGroup,
     fighterId:id,

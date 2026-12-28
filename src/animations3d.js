@@ -648,12 +648,14 @@ export function buildClipsForRig(rig) {
   const invYaw = yaw.clone().invert();
   const positionDelta = new THREE.Vector3();
   const armBasis = {};
+  const mr=rig.fighterId==="apex_vector";
+  const basisFor=n=>mr?(rig.boneRest[n]?.combatBasis||yaw):yaw;
   for (const side of ["Left", "Right"]) {
     const upper = rig.boneRest?.[side + "LowerArm"]?.pos;
     const lower = rig.boneRest?.[side + "Hand"]?.pos;
     if (upper && lower) {
-      armBasis[side + "UpperArm"] = new THREE.Quaternion().setFromUnitVectors(upper.clone().applyQuaternion(yaw).normalize(), down);
-      armBasis[side + "LowerArm"] = new THREE.Quaternion().setFromUnitVectors(lower.clone().applyQuaternion(yaw).normalize(), down);
+      armBasis[side + "UpperArm"] = new THREE.Quaternion().setFromUnitVectors(upper.clone().applyQuaternion(basisFor(side+"UpperArm")).normalize(), down);
+      armBasis[side + "LowerArm"] = new THREE.Quaternion().setFromUnitVectors(lower.clone().applyQuaternion(basisFor(side+"LowerArm")).normalize(), down);
     }
   }
   const fallbackTracks = new Map(ANIMATION_CLIPS.idle.tracks.map(t => [t.name, t]));
@@ -714,7 +716,8 @@ export function buildClipsForRig(rig) {
           } else if (armBasis[dstBone]) {
             qTmp.multiply(armBasis[dstBone]);
           }
-          qOut.copy(restQ).multiply(invYaw).multiply(qTmp).multiply(yaw);
+          const basis=basisFor(dstBone);
+          qOut.copy(restQ).multiply(mr?basis.clone().invert():invYaw).multiply(qTmp).multiply(basis);
           qOut.normalize();
           vals[i] = qOut.x;
           vals[i + 1] = qOut.y;

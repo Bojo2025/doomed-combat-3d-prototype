@@ -1,5 +1,5 @@
 // Batch 1: independent fighter move/visual implementations. Existing V5 kits remain intact.
-import * as white from './batch1_white_elastic.js';
+import * as white from './batch1_white_elastic.js?v=combat-v72-20261228';
 import * as rock from './batch1_rock_hammer.js';
 import * as storm from './batch1_wing_storm.js?v=combat-v7-20261228';
 import * as hexMicro from "./batch2_hex_micro.js?v=combat-v7-20261228";

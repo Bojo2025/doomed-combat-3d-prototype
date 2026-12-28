@@ -49,10 +49,31 @@ export function restore(f){const s=f.whiteElastic;if(!s)return;for(const [b,r] o
 function moveBone(f,n,target){const b=f.rig.bones[n];if(!b?.parent)return;save(f,b);b.parent.updateWorldMatrix(true,false);b.position.copy(b.parent.worldToLocal(target.clone()));b.updateWorldMatrix(true,true);}
 function scaleBone(f,n,scale){const b=f.rig.bones[n];if(!b)return;save(f,b);b.scale.multiplyScalar(scale);b.updateWorldMatrix(true,true);}
 function bend(f,n,angle){const b=f.rig.bones[n];if(!b)return;save(f,b);b.rotateX(angle);b.updateWorldMatrix(true,true);}
-function translateArm(f,side,target,e,w=1,giant=1){
- const a=bp(f,side+"_UpperArm",e),h=bp(f,side+"_Hand",e);
- const end=h.lerp(target,w),middle=a.clone().lerp(end,.52);middle.z+=.085*Math.sin(Math.PI*w);
- moveBone(f,side+"_Forearm",middle);moveBone(f,side+"_Hand",end);if(giant!==1)scaleBone(f,side+"_Hand",giant);
+// Elastic joints follow the actual bone axis, so the skin elongates
+// along the strike instead of shearing sideways around the wrist or elbow.
+function aimSegment(f,n,childName,target){
+ const b=f.rig.bones[n],c=f.rig.bones[childName];if(!b||!c)return;
+ save(f,b);b.updateWorldMatrix(true,true);
+ const origin=b.getWorldPosition(v()),old=c.getWorldPosition(v()).sub(origin),next=target.clone().sub(origin);
+ if(old.lengthSq()<1e-6||next.lengthSq()<1e-6)return;
+ const world=b.getWorldQuaternion(new T.Quaternion());
+ world.premultiply(new T.Quaternion().setFromUnitVectors(old.normalize(),next.normalize()));
+ b.quaternion.copy(b.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(world)).normalize();
+ b.updateWorldMatrix(true,true);
+}
+function stretchChain(f,names,endTarget,e,w,curve=0){
+ const [upper,lower,tip]=names,a=bp(f,upper,e),middle0=bp(f,lower,e),end0=bp(f,tip,e);
+ const ratio=a.distanceTo(middle0)/Math.max(.001,a.distanceTo(middle0)+middle0.distanceTo(end0));
+ const end=end0.clone().lerp(endTarget,w);
+ const midTarget=a.clone().lerp(endTarget,ratio);
+ midTarget.z+=curve;midTarget.y+=.09*Math.abs(curve);
+ const mid=middle0.clone().lerp(midTarget,w);
+ aimSegment(f,upper,lower,mid);moveBone(f,lower,mid);
+ aimSegment(f,lower,tip,end);moveBone(f,tip,end);
+}
+function translateArm(f,side,target,e,w=1,giant=1,curve=0){
+ stretchChain(f,[side+"_UpperArm",side+"_Forearm",side+"_Hand"],target,e,w,curve);
+ if(giant!==1)scaleBone(f,side+"_Hand",giant);
 }
 export function init(f,e){
  if(!kits[f.def.id])return;
@@ -90,6 +111,8 @@ function swords(f,opp,s,e,spec,t,dt){
 export function update(f,opp,dt,e,spec){
  if(!kits[f.def.id])return;const s=state(f);if(!s.group)init(f,e);const sig=f.actionState==="attack"?spec?.signature:null,t=f.moveTimer||0,q=sig?clamp(t/spec.duration,0,1):0;
  // Smooth ease-in and snap-back: zero at start and recovery, maximal during hit window.
+ const smooth=x=>{x=clamp(x,0,1);return x*x*(3-2*x);};
+ const envelope=sig?smooth(t/Math.max(.05,spec.activeStart||spec.start||spec.duration*.28))*(1-smooth((t-(spec.activeEnd||spec.end||spec.duration*.66))/Math.max(.05,spec.duration-(spec.activeEnd||spec.end||spec.duration*.66)))):0;
  const ext=sig?Math.min(1,Math.sin(Math.PI*q)*1.25):0;const active=f.buffTimer>0;
  s.ring.visible=false;s.coils.forEach(m=>m.visible=false);
  if(s.swords){s.swords.forEach(m=>m.visible=false);s.trails.forEach(m=>m.visible=false);s.grips.forEach(m=>m.visible=true);}
@@ -100,13 +123,13 @@ export function update(f,opp,dt,e,spec){
  }else{
   if(sig&&["elastic","giant","coil","double","counter","elastic_kick"].includes(sig)){
    const target=bp(opp,"Chest",e),dir=Math.sign(opp.x-f.x)||f.facing;
-   const gap=Math.min(spec.range||3.5,Math.abs(opp.x-f.x)),aim=target.clone();aim.x=f.x+dir*gap;
-   if(sig==="elastic_kick"){const hip=bp(f,"R_Thigh",e),foot=bp(f,"R_Foot",e).lerp(aim.clone().add(new T.Vector3(0,-.45,0)),ext);moveBone(f,"R_Shin",hip.lerp(foot,.5));moveBone(f,"R_Foot",foot);}
+   const gap=Math.min(spec.range||3.5,Math.abs(opp.x-f.x)),aim=target.clone();aim.x=f.x+dir*gap;const stretch=envelope;
+   if(sig==="elastic_kick"){stretchChain(f,["R_Thigh","R_Shin","R_Foot"],aim.clone().add(new T.Vector3(0,-.45,0)),e,stretch,.04);}
    else {
-    const stretch=sig==="giant"?ext*.85:ext;translateArm(f,"R",aim.clone().add(new T.Vector3(0,.10,.18)),e,stretch,sig==="giant"||sig==="double"?1+ext*1.40:1);
-    if(["coil","double","counter"].includes(sig))translateArm(f,"L",aim.clone().add(new T.Vector3(0,sig==="coil"?-.17:.07,-.18)),e,stretch,sig==="double"?1+ext*1.40:1);
+    translateArm(f,"R",aim.clone().add(new T.Vector3(0,.10,.18)),e,stretch,sig==="giant"||sig==="double"?1+stretch*1.40:1,sig==="coil"?.38:0);
+    if(["coil","double","counter"].includes(sig))translateArm(f,"L",aim.clone().add(new T.Vector3(0,sig==="coil"?-.17:.07,-.18)),e,stretch,sig==="double"?1+stretch*1.40:1,sig==="coil"?-.38:0);
    }
-   if(sig==="coil"&&ext>.32){
+   if(sig==="coil"&&stretch>.32){
     for(let i=0;i<s.coils.length;i++){const m=s.coils[i];m.visible=true;m.position.copy(get(s.group,target.clone().add(new T.Vector3(0,(i-1)*.26,0))));m.rotation.set(Math.PI/2,0,q*8+i);m.scale.set(.95+ext*.15,.78,.95);m.material.opacity=.82;}
    }
   }

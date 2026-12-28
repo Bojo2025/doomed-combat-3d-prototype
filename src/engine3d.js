@@ -7,12 +7,12 @@ import * as THREE from "../vendor/three.module.min.js";
 import {updateCombatVFX7,impactCombatVFX7,disposeCombatVFX7} from "./combat_vfx7.js?v=combat-v7-20261228";
 import {cinema,impactJuice,tickJuice,clearJuice} from "./combat_juice7.js?v=combat-v7-20261228";
 import { RoomEnvironment } from "../vendor/RoomEnvironment.js";
-import { buildFighterRig3D, getFighterWeightProfile, preloadFighterModels, hasGlbModel } from "./rig3d.js?v=combat-v7-20261228";
-import { ANIMATION_CLIPS, LOOPING_STATES, buildClipsForRig } from "./animations3d.js?v=combat-v7-20261228";
+import { buildFighterRig3D, getFighterWeightProfile, preloadFighterModels, hasGlbModel } from "./rig3d.js?v=combat-v72-20261228";
+import { ANIMATION_CLIPS, LOOPING_STATES, buildClipsForRig } from "./animations3d.js?v=combat-v72-20261228";
 import { sound } from "./audio.js?v=combat-v7-20261228";
-import {applyMocapClips,plantFeet} from "./realism_motion.js?v=combat-v7-20261228";
-import {KITS,makePowerSpecs,addPowerClips,initV3Fighter,updateV3Visual} from "./combat_kits.js?v=combat-v7-20261228";
-import {batchModule} from "./batch1_combat.js?v=combat-v7-20261228";
+import {applyMocapClips,plantFeet} from "./realism_motion.js?v=combat-v72-20261228";
+import {KITS,makePowerSpecs,addPowerClips,initV3Fighter,updateV3Visual} from "./combat_kits.js?v=combat-v72-20261228";
+import {batchModule} from "./batch1_combat.js?v=combat-v72-20261228";
 import {isBatchProjectile,spawnBatchProjectile,updateBatchProjectile} from "./batch1_projectiles.js?v=combat-v7-20261228";
 import {prepareRealism,dressArena} from "./realism_arena.js?v=combat-v7-20261228";
 
@@ -1299,10 +1299,11 @@ export class KombatEngine3D {
     const difficulty=this.difficulty;
     const cfg=difficulty==="hard"?{min:.19,max:.45,guard:.48,power:.76,combo:.34,super:.9,walk:1.02,react:.052,idleGuard:.24,recover:.12}:
       difficulty==="easy"?{min:.58,max:1.02,guard:.14,power:.22,combo:.075,super:.38,walk:.72,react:.18,idleGuard:.07,recover:.45}:
-      {min:.32,max:.73,guard:.28,power:.60,combo:.24,super:.82,walk:.98,react:.075,idleGuard:.17,recover:.245};
+      {min:.94,max:1.48,guard:.22,power:.27,combo:.04,super:.40,walk:.98,react:.095,idleGuard:.07,recover:.95};
     if (!this._canAct(f)) {
       // Cool down while a move/recoil plays, but retain a readable post-move opening.
-      f.aiCooldown=Math.max(cfg.recover,(f.aiCooldown||0)-dt*(difficulty==="easy"?.22:.78));
+      const normalRecoil=difficulty==="normal"&&["hitstun","blockstun","knockdown_air","knockdown_ground","getup"].includes(f.actionState);
+      f.aiCooldown=normalRecoil?Math.max(.10,Math.min(.25,(f.aiCooldown||0)-dt)):Math.max(cfg.recover,(f.aiCooldown||0)-dt*(difficulty==="easy"?.22:.78));
       f.aiReaction=null;f.aiObservedAttack=null;return;
     }
     const dist=Math.abs(opp.x-f.x),kit=KITS[f.def.id];
@@ -1323,13 +1324,13 @@ export class KombatEngine3D {
     if(f.aiIntent==="block")f.aiIntent="approach";
     if(f.aiCooldown<=0){
       f.aiCooldown=cfg.min+Math.random()*(cfg.max-cfg.min);f.aiIntent="approach";
-      const attempt=cmd=>{if(!this._startAttack(f,cmd))return false; f.aiIntent="approach";f.aiCooldown*=cmd==="SPECIAL"?1.25:1;if(difficulty==="normal"&&(/^(POWER|COMBO)/.test(cmd)||cmd==="SPECIAL"))f.aiCooldown+=.08;return true;};
+      const attempt=cmd=>{if(!this._startAttack(f,cmd))return false; f.aiIntent="approach";f.aiCooldown*=cmd==="SPECIAL"?1.25:1;if(difficulty==="normal"&&(/^(POWER|COMBO)/.test(cmd)||cmd==="SPECIAL"))f.aiCooldown+=.34;return true;};
       const close=dist<1.36, mid=dist<4.8;
       if(close&&f.grounded&&Math.random()<cfg.idleGuard){
         f.aiGuardTimer=.18+Math.random()*.15;f.aiIntent="block";f.blocking=true;f.vx=0;f.actionState="block";this._playAnim(f,"block",.07);return;
       }
       if(kit&&f.meter>=100&&dist<2.1&&Math.random()<cfg.super&&attempt("SPECIAL"))return;
-      if(kit&&close&&Math.random()<cfg.combo){
+      if(kit&&close&&Math.random()<(difficulty==="normal"&&f.hp<f.maxHp?.15:cfg.combo)){
         const c=Math.random()<.5?"COMBO1":"COMBO2";if(attempt(c)||attempt(c==="COMBO1"?"COMBO2":"COMBO1"))return;
       }
       if(kit&&mid&&Math.random()<cfg.power){

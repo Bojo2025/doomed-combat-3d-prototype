@@ -131,18 +131,23 @@ function aim(b,child,target){
 // Rotations only: the original upper-arm/forearm lengths never change.
 function solveFrontGuard(f,dt){
  const b=f.rig.bones,root=f.rig.rootGroup,sideSign=f.facing||1;
- if(!['idle','walk_fwd','walk_back','block','blockstun','hitstun','crouch','jump_load','land'].includes(f.actionState)){f.guardGain=0;return;}
+ const mr=f.def?.id==='apex_vector',st=f.actionState;
+ const anim=f.currentAnim,act=f.actions[anim],phase=act?act.time/(act.getClip().duration||1):0;
+ const ordinary=['idle','walk_fwd','walk_back','block','blockstun','hitstun','crouch','jump_load','land'].includes(st);
+ const extra=mr&&(['jump','dash','dodge'].includes(st)||(st==='getup'&&phase>.48)||(st==='attack'&&!UPRIGHT_STRIKES.has(anim)));
+ if(!ordinary&&!extra){f.guardGain=0;return;}
  const guard=f.actionState==='block'||f.actionState==='blockstun',recoil=f.actionState==='hitstun';
  f.guardGain=Math.min(1,(f.guardGain||0)+dt/.12);
- const gain=recoil?Math.max(.72,f.guardGain):f.guardGain,chest=wp(b.Chest),head=wp(b.Head);
+ const gain=mr?(st==='getup'?ease((phase-.48)/.28):1):recoil?Math.max(.72,f.guardGain):f.guardGain,chest=wp(b.Chest),head=wp(b.Head);
  for(const side of ['Left','Right']){
   const upper=b[side+'UpperArm'],lower=b[side+'LowerArm'],hand=b[side+'Hand'];
   if(!upper||!lower||!hand)continue;
   const shoulder=wp(upper),elbow=wp(lower),wrist=wp(hand),l1=shoulder.distanceTo(elbow),l2=elbow.distanceTo(wrist);
   if(l1<.01||l2<.01)continue;
-  const lead=side==='Left',toward=(recoil?(lead?.18:.12):guard?.32:lead?.35:.23)*(l1+l2)/.55;
-  const height=recoil?chest.y-.12:guard?head.y-.12:chest.y+.17+(lead?0:.025);
-  const lateral=shoulder.z*.68+(lead?.008:-.008)*sideSign;
+  const lead=side==='Left',toward=(mr?(guard?.30:lead?.36:.29):recoil?(lead?.18:.12):guard?.32:lead?.35:.23)*(l1+l2)/.55;
+  if(mr&&st==='attack'&&anim==='air_punch'&&side==='Right')continue;
+  const height=mr?(guard?head.y-.11:chest.y+.13+(lead?0:.025)):recoil?chest.y-.12:guard?head.y-.12:chest.y+.17+(lead?0:.025);
+  const lateral=mr?chest.z+(shoulder.z-chest.z)*.66:shoulder.z*.68+(lead?.008:-.008)*sideSign;
   const desired=new THREE.Vector3(shoulder.x+sideSign*toward,height,lateral);
   const anchor=wrist.clone().lerp(desired,gain*(guard?1:.94));
   const delta=anchor.sub(shoulder),dist=THREE.MathUtils.clamp(delta.length(),.04,l1+l2-.035),axis=delta.normalize();
@@ -151,13 +156,14 @@ function solveFrontGuard(f,dt){
   const a=(l1*l1-l2*l2+dist*dist)/(2*dist),h=Math.sqrt(Math.max(0,l1*l1-a*a));
   const elbowGoal=shoulder.clone().addScaledVector(axis,a).addScaledVector(pole,h);
   aim(upper,lower,elbowGoal);aim(lower,hand,shoulder.clone().addScaledVector(axis,dist));
+  if(mr){const rest=f.rig.boneRest[side+'Hand']?.quat;if(rest){hand.quaternion.copy(rest);hand.updateMatrixWorld(true);}}
  }
  root.updateMatrixWorld(true);
 }
 function solveForwardStrike(f,dt){
  const b=f.rig.bones,root=f.rig.rootGroup,act=f.actions[f.currentAnim],clip=act?.getClip();
  if(f.actionState!=='attack'||!clip||!UPRIGHT_STRIKES.has(f.currentAnim))return;
- const phase=THREE.MathUtils.clamp(act.time/clip.duration,0,1),w=ease(phase/.22)*(1-ease((phase-.64)/.36));
+ const phase=THREE.MathUtils.clamp(act.time/clip.duration,0,1),w=ease(phase/.22)*(1-ease((phase-.64)/.36)),mr=f.def?.id==='apex_vector';
  const cast=['cast_wave','cast_trap','cast_burst','super_art','mech_burst'].includes(f.currentAnim);
  const striker=f.currentAnim==='light_punch'||f.currentAnim==='crouch_punch'?'Left':'Right';
  for(const side of ['Left','Right']){
@@ -166,11 +172,11 @@ function solveForwardStrike(f,dt){
   if(reach<.1)continue;
   const strong=side===striker||cast,forward=strong?reach*.91:reach*.37;
   const desired=h.clone().add(new THREE.Vector3(f.facing*forward,strong?-.06:.17,-h.z*.30));
-  desired.lerp(wrist,1-w);
+  if(mr){const ready=h.clone().add(new THREE.Vector3(f.facing*reach*.49,.14,-(h.z-wp(b.Chest).z)*.22));desired.lerp(ready,1-w);}else desired.lerp(wrist,1-w);
   const delta=desired.sub(h),dist=THREE.MathUtils.clamp(delta.length(),.04,reach-.025),axis=delta.normalize();
   const pole=new THREE.Vector3(-f.facing*.22,-1,Math.sign(h.z||1)*.32);pole.addScaledVector(axis,-pole.dot(axis)).normalize();
   const len=(l1*l1-l2*l2+dist*dist)/(2*dist),y=Math.sqrt(Math.max(0,l1*l1-len*len));
-  aim(upper,lower,h.clone().addScaledVector(axis,len).addScaledVector(pole,y));aim(lower,hand,h.clone().addScaledVector(axis,dist));
+  aim(upper,lower,h.clone().addScaledVector(axis,len).addScaledVector(pole,y));aim(lower,hand,h.clone().addScaledVector(axis,dist));if(mr){const rest=f.rig.boneRest[side+'Hand']?.quat;if(rest){hand.quaternion.copy(rest);hand.updateMatrixWorld(true);}}
  }
  root.updateMatrixWorld(true);
 }
@@ -209,7 +215,7 @@ function supportStrike(f,dt){
  const action=f.actions[f.currentAnim],clip=action?.getClip();
  const phase=THREE.MathUtils.clamp(action&&clip?.duration?action.time/clip.duration:0,0,1);
  const h0=wp(hips),n0=wp(neck),pitch=Math.atan2((n0.x-h0.x)*f.facing,Math.max(.01,n0.y-h0.y));
- const limit=THREE.MathUtils.degToRad(13);
+ const limit=THREE.MathUtils.degToRad(f.def?.id==='apex_vector'?10:13);
  // Remove only global sagittal pitch. Preserve the authored shoulder/hip yaw and arm swing.
  if(pitch>limit||pitch< -limit){
   const q=hips.getWorldQuaternion(new THREE.Quaternion());
@@ -261,6 +267,21 @@ function supportStrike(f,dt){
   f.plants[s]=targets[s].clone();
  }
 }
+// Mr F's high kick strikes at chest/shoulder height from its planted left
+// foot. Use actual anatomical segment lengths and a raised knee rather than
+// relying on the mocap's lower kicking arc. No limb stretching in basic kicks.
+function solveMrHighKick(f,phase){
+ const b=f.rig.bones,hip=b.RightUpperLeg,knee=b.RightLowerLeg,foot=b.RightFoot;
+ const h=wp(hip),k=wp(knee),a=wp(foot),l1=h.distanceTo(k),l2=k.distanceTo(a),reach=l1+l2;
+ const w=ease(phase/.28)*(1-ease((phase-.64)/.36));
+ if(w<.001)return;
+ const desired=h.clone().add(new THREE.Vector3(f.facing*reach*.80,reach*.48,(h.z-wp(b.Hips).z)*.12));
+ const delta=a.clone().lerp(desired,w).sub(h),len=THREE.MathUtils.clamp(delta.length(),.05,reach-.018),axis=delta.normalize();
+ const pole=new THREE.Vector3(0,1,Math.sign(h.z-wp(b.Hips).z||1)*.30);pole.addScaledVector(axis,-pole.dot(axis)).normalize();
+ const x=(l1*l1-l2*l2+len*len)/(2*len),y=Math.sqrt(Math.max(0,l1*l1-x*x));
+ aim(hip,knee,h.clone().addScaledVector(axis,x).addScaledVector(pole,y));aim(knee,foot,h.clone().addScaledVector(axis,len));
+ f.rig.rootGroup.updateMatrixWorld(true);
+}
 export function plantFeet(f,dt=1/60){
  if(!f.rig.groundRest)return;
  const state=f.actionState; f.plantError=0;
@@ -269,16 +290,16 @@ export function plantFeet(f,dt=1/60){
  // all normal standing and recoil animations stay balanced over the feet.
  if(!['knockdown_ground','knockdown_air','getup','victory','jump'].includes(state)&&f.grounded){
   const allowRecoil=state==='hitstun'||state==='blockstun';
-  balanceSagittal(f,state==='hitstun'?3:state==='dash'||state==='dodge'?20:13,allowRecoil?16:12);
+  const mr=f.def?.id==='apex_vector';balanceSagittal(f,mr?10:state==='hitstun'?3:state==='dash'||state==='dodge'?20:13,mr?8:allowRecoil?16:12);
  }
  if(['red_mercenary','apex_vector'].includes(f.def?.id))solveFrontGuard(f,dt);
- if(!f.grounded||['knockdown_ground','knockdown_air','getup','victory','dash','dodge'].includes(state)||(state==='attack'&&f.moveKey==='AIR_KICK')){f.plants={};f.strikeSupport=null;f.plantGain=0;return;}
+ if(!f.grounded||(['knockdown_ground','knockdown_air','getup','victory'].includes(state)||(!['apex_vector'].includes(f.def?.id)&&['dash','dodge'].includes(state)))||(state==='attack'&&f.moveKey==='AIR_KICK')){f.plants={};f.strikeSupport=null;f.plantGain=0;return;}
  if(!f.plants||f.plantFacing!==f.facing){f.plants={};f.plantFacing=f.facing;}f.plantState=state;
  f.plantGain=Math.min(1,(f.plantGain??1)+dt/.09);
  const gain=f.plantGain;
  if(state==="attack"&&UPRIGHT_STRIKES.has(f.currentAnim)){supportStrike(f,dt);if(['red_mercenary','apex_vector'].includes(f.def?.id))solveForwardStrike(f,dt);return;}
  f.strikeSupport=null;
- const walk=state==='walk_fwd'||state==='walk_back';
+ const walk=state==='walk_fwd'||state==='walk_back'||(f.def?.id==='apex_vector'&&['dash','dodge'].includes(state));
  const action=f.actions[f.currentAnim], clip=action?.getClip(),phase=action?((action.time/clip.duration)%1):0;
  let sides=['Left','Right'];
  if(walk&&f.rig.groundRest.Left.position){
@@ -312,7 +333,7 @@ export function plantFeet(f,dt=1/60){
   const cmu=clip?.userData?.feet;
   if(cmu){const sample=cmu[Math.min(cmu.length-1,Math.floor(phase*(cmu.length-1)))];sides=[sample[0]<=sample[1]?'Left':'Right'];}
   else sides=[phase<.5?'Left':'Right'];
- }else if(state==='attack'&&['HK','LK','FRONT_KICK','CROUCH_KICK'].includes(f.moveKey))sides=['Left'];
+ }else if(state==='attack'&&(['HK','LK','FRONT_KICK','CROUCH_KICK'].includes(f.moveKey)||(f.def?.id==='apex_vector'&&f.moveKey==='MF_ELASTIC_KICK')))sides=['Left'];
  // First collect both anchors and lower the pelvis once. Solving one leg and
  // subsequently dropping the pelvis for the other used to sink the first foot.
  const targets={};let lower=0;
@@ -337,4 +358,6 @@ export function plantFeet(f,dt=1/60){
   if(joints){joints.forEach((b,i)=>b.quaternion.copy(prior[i].slerp(b.quaternion,gain)));root.updateMatrixWorld(true);}
   f.plantError=Math.max(f.plantError||0,error);
  }
+ if(f.def?.id==='apex_vector'&&state==='attack'&&f.moveKey==='HK'&&f.currentAnim==='high_kick')solveMrHighKick(f,phase);
+
 }
