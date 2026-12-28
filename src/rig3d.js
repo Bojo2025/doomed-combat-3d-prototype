@@ -19,6 +19,7 @@ export const GLB_FIGHTER_MODELS = {
 
 // The supplied meshes were authored in different directions. Normalize their
 // visible fronts to +Z, without touching source geometry, skin weights or GLB files.
+const BATCH2_ANATOMICAL=new Set(["ironwolf","prism_veil","pyronova","web_slinger","hex_sovereign","micro_strike"]);
 const FRONT_CORRECTION = {
   web_slinger: Math.PI / 2, ironwolf: Math.PI / 2,
   red_mercenary: Math.PI, apex_vector: Math.PI, pyronova: Math.PI,
@@ -76,7 +77,7 @@ export async function preloadFighterModels(fighterIds = []) {
         return Promise.resolve(s);
       }
       if (_glbPromiseCache.has(id)) return _glbPromiseCache.get(id);
-      const url = GLB_FIGHTER_MODELS[id] + (id==="apex_vector"?"?v=combat-v72-20261228":"?v=combat-v7-20261228");
+      const url = GLB_FIGHTER_MODELS[id] + (id==="apex_vector"?"?v=combat-v72-20261228":["web_slinger","ironwolf","prism_veil","pyronova","hex_sovereign","micro_strike"].includes(id)?"?v=combat-v8-20261228":"?v=combat-v7-20261228");
       const p = new Promise((resolve, reject) => {
         _gltfLoader.load(
           url,
@@ -216,7 +217,7 @@ function buildGlbFighterRig3D(fighter, wp) {
   // Mr F's GLB has a 180-degree bind Hips rotation that cancels the model's
   // forward correction. Store real normalized world bind bases per bone,
   // without changing mesh orientation or the authored skin bind matrices.
-  if(id==="apex_vector"){
+  if(id==="apex_vector"||BATCH2_ANATOMICAL.has(id)){
     rootGroup.updateMatrixWorld(true);
     for(const [name,r] of Object.entries(boneRest)){
       r.combatBasis=bones[name].getWorldQuaternion(new THREE.Quaternion());
@@ -225,6 +226,7 @@ function buildGlbFighterRig3D(fighter, wp) {
   return {
     rootGroup,
     fighterId:id,
+    anatomicalBatch2:BATCH2_ANATOMICAL.has(id),
     bones,
     boneRest,
     isGlb: true,

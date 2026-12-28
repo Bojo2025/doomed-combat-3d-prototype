@@ -4,10 +4,10 @@
 
 import { HEROES, FACTIONS, PROTOTYPE_FALLBACK, ALL_FIGHTERS, FIGHTER_BY_ID, getSpecialForFighter, getFighterProfile } from "./fighters.js?v=combat-v7-20261228";
 import { STAGES, STAGE_BY_ID } from "./stages.js";
-import {KITS,FIGHTER_IDS} from "./combat_kits.js?v=combat-v72-20261228";
+import {KITS,FIGHTER_IDS} from "./combat_kits.js?v=combat-v8-20261228";
 import {icon,CONTROL_DESCS} from "./combat_icons.js";
-import { KombatEngine } from "./engine3d.js?v=combat-v72-20261228";
-import { sound } from "./audio.js?v=combat-v7-20261228";
+import { KombatEngine } from "./engine3d.js?v=combat-v8-20261228";
+import { sound } from "./audio.js?v=combat-v8-20261228";
 
 sound.installUnlockListeners();
 // Begin loading and decoding all roster portraits at boot, before character selection.

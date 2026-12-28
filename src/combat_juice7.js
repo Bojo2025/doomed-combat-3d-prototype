@@ -7,7 +7,7 @@ function textTexture(label){
   ctx.font='italic 900 90px Impact, Arial Black, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.lineJoin='round';ctx.strokeStyle='#090e1b';ctx.lineWidth=19;ctx.strokeText(label,0,0);
   ctx.strokeStyle='#fff';ctx.lineWidth=8;ctx.strokeText(label,0,0);
-  ctx.fillStyle=label==='KO!'?'#ff465c':label==='DOWN!'?'#4ce0ff':'#ffd24c';ctx.fillText(label,0,0);
+  ctx.fillStyle=label==='KO!'?'#ff465c':label==='DOWN!'?'#4ce0ff':label==='CRACK!'?'#ff9e58':label==='POW!'?'#fce985':'#ffd24c';ctx.fillText(label,0,0);
   const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;textures.set(label,t);return t;
 }
 function state(e){return e.juice7??={sprites:[],cinema:0,cinemaMax:1,dir:1,flash:0};}
@@ -21,7 +21,9 @@ export function cinema(e,att,seconds=.46){const s=state(e);s.cinema=s.cinemaMax=
 export function impactJuice(e,att,def,spec,pos){
  const heavy=spec.damage>=13||spec.launchVy>=6||spec.knockdown||spec.finisher;
  if(!heavy)return;
- callout(e,def.hp<=0?'KO!':spec.knockdown?'DOWN!':'WHAM!',pos);
+ const v8=att.rig?.anatomicalBatch2;
+ const label=def.hp<=0?'KO!':spec.knockdown?'DOWN!':v8&&(spec.claw||spec.fx==='hex'||spec.launchVy>=6)?'CRACK!':v8&&(spec.multi||!spec.power||spec.fx==='quantum')?'POW!':'WHAM!';
+ callout(e,label,pos);
  const s=state(e);s.flash=Math.max(s.flash,spec.finisher?.22:.08);
  if(att.superSequence&&spec.finisher)cinema(e,att,.40);
 }

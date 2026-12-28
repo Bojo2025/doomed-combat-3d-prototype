@@ -131,10 +131,10 @@ function aim(b,child,target){
 // Rotations only: the original upper-arm/forearm lengths never change.
 function solveFrontGuard(f,dt){
  const b=f.rig.bones,root=f.rig.rootGroup,sideSign=f.facing||1;
- const mr=f.def?.id==='apex_vector',st=f.actionState;
+ const b2=f.rig.anatomicalBatch2,mr=f.def?.id==='apex_vector'||b2,st=f.actionState;
  const anim=f.currentAnim,act=f.actions[anim],phase=act?act.time/(act.getClip().duration||1):0;
  const ordinary=['idle','walk_fwd','walk_back','block','blockstun','hitstun','crouch','jump_load','land'].includes(st);
- const extra=mr&&(['jump','dash','dodge'].includes(st)||(st==='getup'&&phase>.48)||(st==='attack'&&!UPRIGHT_STRIKES.has(anim)));
+ const extra=mr&&(['jump','dash','dodge'].includes(st)||(st==='getup'&&phase>.48)||(st==='attack'&&!UPRIGHT_STRIKES.has(anim)&&(!b2||BASIC_ATTACKS.has(f.moveKey))));
  if(!ordinary&&!extra){f.guardGain=0;return;}
  const guard=f.actionState==='block'||f.actionState==='blockstun',recoil=f.actionState==='hitstun';
  f.guardGain=Math.min(1,(f.guardGain||0)+dt/.12);
@@ -162,8 +162,8 @@ function solveFrontGuard(f,dt){
 }
 function solveForwardStrike(f,dt){
  const b=f.rig.bones,root=f.rig.rootGroup,act=f.actions[f.currentAnim],clip=act?.getClip();
- if(f.actionState!=='attack'||!clip||!UPRIGHT_STRIKES.has(f.currentAnim))return;
- const phase=THREE.MathUtils.clamp(act.time/clip.duration,0,1),w=ease(phase/.22)*(1-ease((phase-.64)/.36)),mr=f.def?.id==='apex_vector';
+ const b2=f.rig.anatomicalBatch2;if(f.actionState!=='attack'||!clip||(!UPRIGHT_STRIKES.has(f.currentAnim)&&!(b2&&f.currentAnim==='air_punch')))return;
+ const phase=THREE.MathUtils.clamp(act.time/clip.duration,0,1),w=ease(phase/.22)*(1-ease((phase-.64)/.36)),mr=f.def?.id==='apex_vector'||b2;
  const cast=['cast_wave','cast_trap','cast_burst','super_art','mech_burst'].includes(f.currentAnim);
  const striker=f.currentAnim==='light_punch'||f.currentAnim==='crouch_punch'?'Left':'Right';
  for(const side of ['Left','Right']){
@@ -171,8 +171,9 @@ function solveForwardStrike(f,dt){
   const h=wp(upper),elbow=wp(lower),wrist=wp(hand),l1=h.distanceTo(elbow),l2=elbow.distanceTo(wrist),reach=l1+l2;
   if(reach<.1)continue;
   const strong=side===striker||cast,forward=strong?reach*.91:reach*.37;
-  const desired=h.clone().add(new THREE.Vector3(f.facing*forward,strong?-.06:.17,-h.z*.30));
+  const desired=h.clone().add(new THREE.Vector3(f.facing*(b2&&f.currentAnim==='uppercut'&&strong?reach*.60:forward),b2&&f.currentAnim==='uppercut'&&strong?reach*.55:strong?-.06:.17,-h.z*.30));
   if(mr){const ready=h.clone().add(new THREE.Vector3(f.facing*reach*.49,.14,-(h.z-wp(b.Chest).z)*.22));desired.lerp(ready,1-w);}else desired.lerp(wrist,1-w);
+  if(b2){const chest=wp(b.Chest);desired.x=chest.x+f.facing*Math.max(.14,(desired.x-chest.x)*f.facing);}
   const delta=desired.sub(h),dist=THREE.MathUtils.clamp(delta.length(),.04,reach-.025),axis=delta.normalize();
   const pole=new THREE.Vector3(-f.facing*.22,-1,Math.sign(h.z||1)*.32);pole.addScaledVector(axis,-pole.dot(axis)).normalize();
   const len=(l1*l1-l2*l2+dist*dist)/(2*dist),y=Math.sqrt(Math.max(0,l1*l1-len*len));
@@ -208,6 +209,7 @@ function solveLeg(f,s,anchor,forwardPole=false){
  return wp(foot).distanceTo(anchor);
 }
 // Grounded hand strikes use the same shared skeletal support solver for every humanoid.
+const BASIC_ATTACKS=new Set(['LP','HP','HK','LK','FRONT_KICK','CROUCH_KICK','CROUCH_PUNCH','UPPERCUT','AIR_PUNCH','AIR_KICK','AIR_KNEE','HOOK']);
 const UPRIGHT_STRIKES=new Set(["light_punch","heavy_punch","hook","uppercut","crouch_punch","feral_lunge","silk_zip","mech_burst","cast_wave","cast_trap","cast_burst","super_art"]);
 const ease=t=>{t=THREE.MathUtils.clamp(t,0,1);return t*t*(3-2*t);};
 function supportStrike(f,dt){
@@ -215,7 +217,7 @@ function supportStrike(f,dt){
  const action=f.actions[f.currentAnim],clip=action?.getClip();
  const phase=THREE.MathUtils.clamp(action&&clip?.duration?action.time/clip.duration:0,0,1);
  const h0=wp(hips),n0=wp(neck),pitch=Math.atan2((n0.x-h0.x)*f.facing,Math.max(.01,n0.y-h0.y));
- const limit=THREE.MathUtils.degToRad(f.def?.id==='apex_vector'?10:13);
+ const limit=THREE.MathUtils.degToRad((f.def?.id==='apex_vector'||f.rig.anatomicalBatch2)?10:13);
  // Remove only global sagittal pitch. Preserve the authored shoulder/hip yaw and arm swing.
  if(pitch>limit||pitch< -limit){
   const q=hips.getWorldQuaternion(new THREE.Quaternion());
@@ -282,24 +284,38 @@ function solveMrHighKick(f,phase){
  aim(hip,knee,h.clone().addScaledVector(axis,x).addScaledVector(pole,y));aim(knee,foot,h.clone().addScaledVector(axis,len));
  f.rig.rootGroup.updateMatrixWorld(true);
 }
+// Low sweeps hit the opponent's ankle/shin with a planted supporting leg.
+function solveBatch2LowKick(f,phase){
+ const b=f.rig.bones,hip=b.RightUpperLeg,knee=b.RightLowerLeg,foot=b.RightFoot;
+ const h=wp(hip),k=wp(knee),a=wp(foot),l1=h.distanceTo(k),l2=k.distanceTo(a),reach=l1+l2;
+ const w=ease(phase/.26)*(1-ease((phase-.66)/.34));if(w<.001)return;
+ const dy=THREE.MathUtils.clamp(f.rig.groundRest.Right.height+.19-h.y,-reach*.78,-reach*.35);
+ const dx=Math.sqrt(Math.max(.03,reach*reach-dy*dy))*.91;
+ const desired=h.clone().add(new THREE.Vector3(f.facing*dx,dy,0));
+ const delta=a.clone().lerp(desired,w).sub(h),len=THREE.MathUtils.clamp(delta.length(),.05,reach-.018),axis=delta.normalize();
+ const pole=new THREE.Vector3(f.facing,.5,Math.sign(h.z-wp(b.Hips).z||1)*.20);pole.addScaledVector(axis,-pole.dot(axis)).normalize();
+ const x=(l1*l1-l2*l2+len*len)/(2*len),y=Math.sqrt(Math.max(0,l1*l1-x*x));
+ aim(hip,knee,h.clone().addScaledVector(axis,x).addScaledVector(pole,y));aim(knee,foot,h.clone().addScaledVector(axis,len));f.rig.rootGroup.updateMatrixWorld(true);
+}
 export function plantFeet(f,dt=1/60){
  if(!f.rig.groundRest)return;
- const state=f.actionState; f.plantError=0;
+ const state=f.actionState,b2=f.rig.anatomicalBatch2; f.plantError=0;
  const root=f.rig.rootGroup;root.updateMatrixWorld(true);
  // Keep the intentional fall/get-up, roll and airborne poses intact. On the ground
  // all normal standing and recoil animations stay balanced over the feet.
  if(!['knockdown_ground','knockdown_air','getup','victory','jump'].includes(state)&&f.grounded){
   const allowRecoil=state==='hitstun'||state==='blockstun';
-  const mr=f.def?.id==='apex_vector';balanceSagittal(f,mr?10:state==='hitstun'?3:state==='dash'||state==='dodge'?20:13,mr?8:allowRecoil?16:12);
+  const mr=f.def?.id==='apex_vector'||b2;balanceSagittal(f,mr?10:state==='hitstun'?3:state==='dash'||state==='dodge'?20:13,mr?8:allowRecoil?16:12);
  }
- if(['red_mercenary','apex_vector'].includes(f.def?.id))solveFrontGuard(f,dt);
- if(!f.grounded||(['knockdown_ground','knockdown_air','getup','victory'].includes(state)||(!['apex_vector'].includes(f.def?.id)&&['dash','dodge'].includes(state)))||(state==='attack'&&f.moveKey==='AIR_KICK')){f.plants={};f.strikeSupport=null;f.plantGain=0;return;}
+ if(['red_mercenary','apex_vector'].includes(f.def?.id)||b2)solveFrontGuard(f,dt);
+ if(b2&&state==='attack'&&f.moveKey==='AIR_PUNCH')solveForwardStrike(f,dt);
+ if(!f.grounded||(['knockdown_ground','knockdown_air','getup','victory'].includes(state)||(!['apex_vector'].includes(f.def?.id)&&!b2&&['dash','dodge'].includes(state)))||(state==='attack'&&f.moveKey==='AIR_KICK')){f.plants={};f.strikeSupport=null;f.plantGain=0;return;}
  if(!f.plants||f.plantFacing!==f.facing){f.plants={};f.plantFacing=f.facing;}f.plantState=state;
  f.plantGain=Math.min(1,(f.plantGain??1)+dt/.09);
  const gain=f.plantGain;
- if(state==="attack"&&UPRIGHT_STRIKES.has(f.currentAnim)){supportStrike(f,dt);if(['red_mercenary','apex_vector'].includes(f.def?.id))solveForwardStrike(f,dt);return;}
+ if(state==="attack"&&UPRIGHT_STRIKES.has(f.currentAnim)){supportStrike(f,dt);if(['red_mercenary','apex_vector'].includes(f.def?.id)||(b2&&BASIC_ATTACKS.has(f.moveKey)))solveForwardStrike(f,dt);return;}
  f.strikeSupport=null;
- const walk=state==='walk_fwd'||state==='walk_back'||(f.def?.id==='apex_vector'&&['dash','dodge'].includes(state));
+ const walk=state==='walk_fwd'||state==='walk_back'||((f.def?.id==='apex_vector'||b2)&&['dash','dodge'].includes(state));
  const action=f.actions[f.currentAnim], clip=action?.getClip(),phase=action?((action.time/clip.duration)%1):0;
  let sides=['Left','Right'];
  if(walk&&f.rig.groundRest.Left.position){
@@ -358,6 +374,34 @@ export function plantFeet(f,dt=1/60){
   if(joints){joints.forEach((b,i)=>b.quaternion.copy(prior[i].slerp(b.quaternion,gain)));root.updateMatrixWorld(true);}
   f.plantError=Math.max(f.plantError||0,error);
  }
- if(f.def?.id==='apex_vector'&&state==='attack'&&f.moveKey==='HK'&&f.currentAnim==='high_kick')solveMrHighKick(f,phase);
+ if((f.def?.id==='apex_vector'||b2)&&state==='attack'&&f.moveKey==='HK'&&f.currentAnim==='high_kick')solveMrHighKick(f,phase);
+ if(b2&&state==='attack'&&['LK','CROUCH_KICK'].includes(f.moveKey))solveBatch2LowKick(f,phase);
 
+}
+
+// Final safety net for Batch 2 only, after each fighter's signature animation.
+// Preserve its cast/weapon height, lateral flare and actual hand orientation;
+// only correct a wrist that has fallen behind the opponent-facing guard plane.
+export function protectBatch2SpecialGuard(f){
+ if(!f.rig.anatomicalBatch2||f.actionState!=='attack')return;
+ const b=f.rig.bones,chest=wp(b.Chest),scale=Math.abs(f.rig.rootGroup.getWorldScale(new THREE.Vector3()).y);
+ for(const side of ['Left','Right']){
+  const upper=b[side+'UpperArm'],lower=b[side+'LowerArm'],hand=b[side+'Hand'];if(!upper||!lower||!hand)continue;
+  const shoulder=wp(upper),elbow=wp(lower),wrist=wp(hand),l1=shoulder.distanceTo(elbow),l2=elbow.distanceTo(wrist),reach=l1+l2;
+  if((wrist.x-chest.x)*f.facing>=.08*scale||reach<.03)continue;
+  const desired=wrist.clone();desired.x=chest.x+f.facing*.12*scale;
+  const delta=desired.sub(shoulder),maxLen=reach-.012*scale;
+  // Maintain wrist height/lateral pose whenever reachable, shortening only
+  // that perpendicular component if a fully extended arm cannot reach.
+  const yz=Math.hypot(delta.y,delta.z),maxYZ=Math.sqrt(Math.max(.00001,maxLen*maxLen-delta.x*delta.x));
+  if(yz>maxYZ){delta.y*=maxYZ/yz;delta.z*=maxYZ/yz;}
+  const len=THREE.MathUtils.clamp(delta.length(),.02*scale,maxLen),axis=delta.normalize();
+  const pole=elbow.clone().sub(shoulder);pole.addScaledVector(axis,-pole.dot(axis));
+  if(pole.lengthSq()<1e-8)pole.set(0,-1,Math.sign(shoulder.z-chest.z||1)*.25).addScaledVector(axis,-axis.dot(pole));
+  pole.normalize();
+  const x=(l1*l1-l2*l2+len*len)/(2*len),y=Math.sqrt(Math.max(0,l1*l1-x*x)),handWorld=hand.getWorldQuaternion(new THREE.Quaternion());
+  aim(upper,lower,shoulder.clone().addScaledVector(axis,x).addScaledVector(pole,y));aim(lower,hand,shoulder.clone().addScaledVector(axis,len));
+  hand.quaternion.copy(hand.parent.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(handWorld)).normalize();hand.updateMatrixWorld(true);
+ }
+ f.rig.rootGroup.updateMatrixWorld(true);
 }

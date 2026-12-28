@@ -1,6 +1,6 @@
 import * as THREE from "../vendor/three.module.min.js";
-import {batchKits,batchSpecs} from "./batch1_combat.js?v=combat-v72-20261228";
-export const FIGHTER_IDS=["ironwolf","prism_veil","pyronova","web_slinger",...Object.keys(batchKits)];
+import {batchKits,batchSpecs} from "./batch1_combat.js?v=combat-v8-20261228";
+export const FIGHTER_IDS=[...new Set(["ironwolf","prism_veil","pyronova","web_slinger",...Object.keys(batchKits)])];
 const moves={
  ironwolf:{color:"#ff9a4b",powers:[
   ["IW_LUNGE","Feral Lunge","claw",2.0],["IW_UP","Raptor Uppercut","launch",2.8],
@@ -99,7 +99,7 @@ export function updateV3Visual(f,dt){
   if(ignite&&m.color){m.color.copy(color).lerp(new THREE.Color(0xf54b07),.70);if(m.emissive){m.emissive.set(0xff4b05);m.emissiveIntensity=1.1;}}
   else {if(color)m.color.copy(color);if(emissive)m.emissive.copy(emissive);m.emissiveIntensity=em;}
  }
- const useMech=f.actionState==="attack"&&["WS_QUAD","WS_MECH","WS_MECH2","WS_SLAM"].includes(f.moveKey)||f.blocking;
+ const useMech=f.actionState==="attack"&&["WS_QUAD","WS_MECH","WS_MECH2","WS_SLAM","WS_THREAD"].includes(f.moveKey)||f.blocking;
  if(f.mechBones?.length){
   const target=useMech?0:1;
   f.mechBlend=THREE.MathUtils.lerp(f.mechBlend,target,Math.min(1,dt*18));

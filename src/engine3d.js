@@ -5,14 +5,14 @@
 // ============================================================================
 import * as THREE from "../vendor/three.module.min.js";
 import {updateCombatVFX7,impactCombatVFX7,disposeCombatVFX7} from "./combat_vfx7.js?v=combat-v7-20261228";
-import {cinema,impactJuice,tickJuice,clearJuice} from "./combat_juice7.js?v=combat-v7-20261228";
+import {cinema,impactJuice,tickJuice,clearJuice} from "./combat_juice7.js?v=combat-v8-20261228";
 import { RoomEnvironment } from "../vendor/RoomEnvironment.js";
-import { buildFighterRig3D, getFighterWeightProfile, preloadFighterModels, hasGlbModel } from "./rig3d.js?v=combat-v72-20261228";
-import { ANIMATION_CLIPS, LOOPING_STATES, buildClipsForRig } from "./animations3d.js?v=combat-v72-20261228";
-import { sound } from "./audio.js?v=combat-v7-20261228";
-import {applyMocapClips,plantFeet} from "./realism_motion.js?v=combat-v72-20261228";
-import {KITS,makePowerSpecs,addPowerClips,initV3Fighter,updateV3Visual} from "./combat_kits.js?v=combat-v72-20261228";
-import {batchModule} from "./batch1_combat.js?v=combat-v72-20261228";
+import { buildFighterRig3D, getFighterWeightProfile, preloadFighterModels, hasGlbModel } from "./rig3d.js?v=combat-v8-20261228";
+import { ANIMATION_CLIPS, LOOPING_STATES, buildClipsForRig } from "./animations3d.js?v=combat-v8-20261228";
+import { sound } from "./audio.js?v=combat-v8-20261228";
+import {applyMocapClips,plantFeet,protectBatch2SpecialGuard} from "./realism_motion.js?v=combat-v8-20261228";
+import {KITS,makePowerSpecs,addPowerClips,initV3Fighter,updateV3Visual} from "./combat_kits.js?v=combat-v8-20261228";
+import {batchModule,V8_BATCH2} from "./batch1_combat.js?v=combat-v8-20261228";
 import {isBatchProjectile,spawnBatchProjectile,updateBatchProjectile} from "./batch1_projectiles.js?v=combat-v7-20261228";
 import {prepareRealism,dressArena} from "./realism_arena.js?v=combat-v7-20261228";
 
@@ -487,7 +487,7 @@ export class KombatEngine3D {
       side,
       def: fighterDef,
       rig,
-      wp: rig.groundRest?{...rig.weightProfile, walkSpeed:batchModule({def:fighterDef})?(rig.weightProfile.weightClass==="HEAVY"?2.45:3.05):fighterDef.id==="web_slinger"?3.15:fighterDef.id==="prism_veil"?2.9:2.65,jumpVel:fighterDef.id==="pyronova"?9.15:8.8,gravityMult:1}:rig.weightProfile,
+      wp: rig.groundRest?{...rig.weightProfile, walkSpeed:batchModule({def:fighterDef})&&!["web_slinger","ironwolf","prism_veil","pyronova"].includes(fighterDef.id)?(rig.weightProfile.weightClass==="HEAVY"?2.45:3.05):fighterDef.id==="web_slinger"?3.15:fighterDef.id==="prism_veil"?2.9:2.65,jumpVel:fighterDef.id==="pyronova"?9.15:8.8,gravityMult:1}:rig.weightProfile,
       mixer,
       actions,
       poseSamplers,
@@ -781,6 +781,17 @@ export class KombatEngine3D {
     this.rafId = null;
     this._clearWebTether();this._clearV3Projectiles();clearJuice(this);
     for(const f of [this.p1,this.p2])if(f)disposeCombatVFX7(f);
+    // Release only the V8 fighter-owned effect pools; GLB templates share
+    // geometry, textures and bindings, which must never be disposed here.
+    for(const f of [this.p1,this.p2])if(f&&V8_BATCH2.has(f.def.id)){
+      batchModule(f)?.restore?.(f);
+      for(const name of ["webIron","v8VP","hexMicro"]){
+        const pool=f[name]?.g;if(!pool)continue;
+        const geometries=new Set(),materials=new Set();
+        pool.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m)materials.add(m);});
+        pool.removeFromParent();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();f[name]=null;
+      }
+    }
     for(const f of [this.p1,this.p2])if(f?.shieldFx){this.fxGroup.remove(f.shieldFx);f.shieldFx.geometry.dispose();f.shieldFx.material.dispose();f.shieldFx=null;}
     clearTimeout(this._bannerTimeout);
     document.getElementById("arena-banner")?.classList.add("hidden");
@@ -1048,7 +1059,7 @@ export class KombatEngine3D {
     this._syncFighterTransform(this.p1);
     this._syncFighterTransform(this.p2);
     plantFeet(this.p1,dt);plantFeet(this.p2,dt);
-    for(const f of [this.p1,this.p2]){updateV3Visual(f,dt);this._updateV3BuffFx(f,dt);batchModule(f)?.update?.(f,f===this.p1?this.p2:this.p1,dt,this,MOVE_SPECS[f.moveKey]);updateCombatVFX7(f,f===this.p1?this.p2:this.p1,dt,this,MOVE_SPECS[f.moveKey]);}
+    for(const f of [this.p1,this.p2]){updateV3Visual(f,dt);this._updateV3BuffFx(f,dt);batchModule(f)?.update?.(f,f===this.p1?this.p2:this.p1,dt,this,MOVE_SPECS[f.moveKey]);protectBatch2SpecialGuard(f);updateCombatVFX7(f,f===this.p1?this.p2:this.p1,dt,this,MOVE_SPECS[f.moveKey]);}
     if(this.phase==="fight") this._updateV3Projectiles(dt);
     this._swingTrail(this.p1,dt);this._swingTrail(this.p2,dt);
     this._updateWebTether();
@@ -1299,12 +1310,17 @@ export class KombatEngine3D {
     const difficulty=this.difficulty;
     const cfg=difficulty==="hard"?{min:.19,max:.45,guard:.48,power:.76,combo:.34,super:.9,walk:1.02,react:.052,idleGuard:.24,recover:.12}:
       difficulty==="easy"?{min:.58,max:1.02,guard:.14,power:.22,combo:.075,super:.38,walk:.72,react:.18,idleGuard:.07,recover:.45}:
-      {min:.94,max:1.48,guard:.22,power:.27,combo:.04,super:.40,walk:.98,react:.095,idleGuard:.07,recover:.95};
+      {min:.94,max:1.48,guard:.29,power:.27,combo:.04,super:.40,walk:.98,react:.055,idleGuard:.07,recover:1.02};
     if (!this._canAct(f)) {
       // Cool down while a move/recoil plays, but retain a readable post-move opening.
       const normalRecoil=difficulty==="normal"&&["hitstun","blockstun","knockdown_air","knockdown_ground","getup"].includes(f.actionState);
-      f.aiCooldown=normalRecoil?Math.max(.10,Math.min(.25,(f.aiCooldown||0)-dt)):Math.max(cfg.recover,(f.aiCooldown||0)-dt*(difficulty==="easy"?.22:.78));
-      f.aiReaction=null;f.aiObservedAttack=null;return;
+      f.aiCooldown=normalRecoil?Math.max(.10,Math.min(.25,(f.aiCooldown||0)-dt)):Math.max(difficulty==="normal"&&f.hp>=f.maxHp&&opp.actionState!=="attack"?1.95:cfg.recover,(f.aiCooldown||0)-dt*(difficulty==="easy"?.22:.78));
+      f.aiReaction=null;
+      if(difficulty==="normal"){
+        f.aiObservedAttack=opp.actionState==="attack"?opp.moveKey:null;f.aiObservedTime=opp.moveTimer;
+        if(f.actionState==="blockstun"){f.aiGuardTimer=Math.max(0,(f.aiGuardTimer||0)-dt);if(!f.aiGuardTimer)f.blocking=false;}
+      }else f.aiObservedAttack=null;
+      return;
     }
     const dist=Math.abs(opp.x-f.x),kit=KITS[f.def.id];
     f.aiCooldown=Math.max(0,(f.aiCooldown||0)-dt);
@@ -1312,7 +1328,11 @@ export class KombatEngine3D {
     // Observe an actual animation startup once; no inspection of queued inputs.
     const observed=opp.actionState==="attack"&&dist<2.5?opp.moveKey:null;
     if(observed&&(observed!==f.aiObservedAttack||opp.moveTimer<(f.aiObservedTime||0))){
-      if(f.grounded&&Math.random()<cfg.guard)f.aiReaction=cfg.react+Math.random()*.045;
+      const remaining=(MOVE_SPECS[observed]?.activeStart||0)-opp.moveTimer;
+      if(difficulty==="normal"){
+        // Roll once during the visible startup; fast strikes need a shorter, still nonzero reaction.
+        if(f.grounded&&remaining>dt&&Math.random()<cfg.guard)f.aiReaction=Math.max(dt,Math.min(cfg.react+Math.random()*.025,remaining-dt));
+      }else if(f.grounded&&Math.random()<cfg.guard)f.aiReaction=cfg.react+Math.random()*.045;
     } else if(!observed)f.aiReaction=null;
     f.aiObservedAttack=observed;f.aiObservedTime=opp.moveTimer;
     if(f.aiReaction!=null){f.aiReaction-=dt;if(f.aiReaction<=0){f.aiReaction=null;if(observed&&f.grounded){f.aiGuardTimer=.21+Math.random()*.17;f.aiCooldown=Math.max(f.aiCooldown,.24);}}}
@@ -1389,9 +1409,14 @@ export class KombatEngine3D {
       const spec = MOVE_SPECS[f.moveKey];
       const previousMoveTime = f.moveTimer;
       f.moveTimer += dt;
-      if(["SK_DIVE","SK_SKYFALL","VK_CRASH","VP_CRATER"].includes(f.moveKey)){
+      if(["SK_DIVE","SK_SKYFALL","VK_CRASH","VP_CRATER","PY_DIVE"].includes(f.moveKey)){
         if(!f.lungeLaunched&&f.grounded&&f.moveTimer>.035){f.lungeLaunched=true;f.grounded=false;f.y=.06;f.vy=spec.leap||5.8;}
         if(f.moveTimer>spec.activeStart*.72&&!f.grounded){f.vx=Math.sign(opp.x-f.x)*Math.min(9,Math.max(0,(Math.abs(opp.x-f.x)-.7)*8));f.vy=Math.min(f.vy,-7.5);}
+      }
+      if(f.moveKey==="PY_NOVA"&&f.def.id==="pyronova"){
+        if(!f.lungeLaunched&&f.moveTimer>.045){f.lungeLaunched=true;f.grounded=false;f.y=Math.max(.025,f.y);f.vy=5.6;}
+        if(!f.grounded&&f.moveTimer>.15&&f.moveTimer<.47){f.vy=THREE.MathUtils.clamp((1.02-f.y)*7,-1,4)+BASE_GRAVITY*dt;}
+        else if(!f.grounded&&f.moveTimer>=.47)f.vy=Math.min(f.vy,-7);
       }
       if(spec?.power){
         if(spec.zip&&f.moveTimer>.10&&f.moveTimer<.28){const gap=Math.abs(opp.x-f.x);f.x+=Math.sign(opp.x-f.x)*Math.min(12*dt,Math.max(0,gap-.82));}
@@ -1402,7 +1427,7 @@ export class KombatEngine3D {
         } else if(f.grounded&&!spec.backstep)f.vx*=Math.pow(.02,dt);
         if(spec.buff&&!f.powerFired&&f.moveTimer>=spec.activeStart){f.powerFired=true;f.moveHitDone=true;f.buff=spec.buff;f.buffTimer=spec.buffTime;if(KITS[f.def.id]){f.moveConfirmed=true;this.v3Events.push(f.def.id+":"+f.moveKey+":buff");if(["jetflight","stormflight"].includes(spec.buff)){f.grounded=false;f.y=Math.max(.06,f.y);f.vy=spec.leap||5.5;f.flightTarget=1.35;f.lungeLaunched=true;}}this._spawnShockwave(new THREE.Vector3(f.x,1.1,0),KITS[f.def.id].color,1.5);sound.playV3Impact?.(spec.fx,false);}
       }
-      if(f.comboPlan?.length&&f.moveConfirmed&&f.moveTimer>=Math.max(spec?.activeStart+.055||.13,(spec?.duration||.3)*.58)){
+      if(f.comboPlan?.length&&f.moveConfirmed&&(!V8_BATCH2.has(f.def.id)||!spec?.multi||f.moveHitDone||f.moveTimer>=spec.activeEnd)&&f.moveTimer>=Math.max(spec?.activeStart+.055||.13,(spec?.duration||.3)*.58)){
         const next=f.comboPlan.shift();
         if(this._beginV3Move(f,next,true))return;
         f.comboPlan=[];f.superSequence=false;
@@ -1613,6 +1638,7 @@ export class KombatEngine3D {
       att.multiHits=(att.multiHits||0)+1;
       att.moveHitDone=!spec.multi||att.multiHits>=spec.multi;
       att.nextMultiAt=att.moveHitDone?0:att.moveTimer+.10;
+      if(V8_BATCH2.has(att.def.id)&&spec.multi&&spec.finisher&&!att.moveHitDone)spec={...spec,knockdown:false,finisher:false};
     }
     // A cloak evades one real contact, barriers absorb and reflex counter reverses.
     if(def.buffTimer>0&&def.buff==="cloak"){def.buff=null;def.buffTimer=0;att.moveHitDone=true;this._spawnParticles(impactPos,14,"#79e8ff",{speed:2.8,life:.28});this.v3Events.push("cloak evasion");return;}
@@ -1655,7 +1681,7 @@ export class KombatEngine3D {
     }
 
     // CLEAN HIT!
-    const batchChain=Boolean(current&&KITS[att.def.id]&&att.comboPlan?.length);
+    const batchChain=Boolean(current&&KITS[att.def.id]&&(att.comboPlan?.length||(V8_BATCH2.has(att.def.id)&&att.superSequence&&spec.multi&&!att.moveHitDone)));
     if(KITS[att.def.id]){def.batchJuggleGrace=batchChain?1.05:0;def.batchJuggleOwner=batchChain?att.side:0;}
     const atkMult = (att.def.baseAtk || 22) / 22;
     const dmg = Math.max(3, Math.round(spec.damage * atkMult * Math.max(.55,1-att.combo*.095) * (att.buff==="ignite"?1.13:1)));
@@ -1671,7 +1697,7 @@ export class KombatEngine3D {
     // Hitstop Manager: freeze AnimationMixer for 65-115ms!
     const dramatic=spec.finisher||spec.isSuper||def.hp<=0;
     const heavy=spec.damage>=13||spec.knockdown||spec.launchVy>=6;
-    this.hitstopTimer=dramatic?.115:heavy?Math.max(.078,Math.min(.096,spec.hitstop||0)):Math.max(.035,Math.min(.055,spec.hitstop||0));
+    this.hitstopTimer=V8_BATCH2.has(att.def.id)&&def.hp>0?(dramatic?.100:heavy?.083:Math.max(.035,Math.min(.055,spec.hitstop||0))):dramatic?.115:heavy?Math.max(.078,Math.min(.096,spec.hitstop||0)):Math.max(.035,Math.min(.055,spec.hitstop||0));
     impactJuice(this,att,def,spec,impactPos);
     this.lastHitstopMs = Math.round(this.hitstopTimer * 1000);
 
@@ -1898,6 +1924,13 @@ export class KombatEngine3D {
       desiredZ = 5.25;
     } else {
       desiredZ = Math.max(4.0, desiredZ - this.camZoomBoost);
+      // Short landscape viewports reserve the fixed V7.1 banner band.
+      // Frame V8 aerial Supers slightly wider and lower in screen space so
+      // both bodies remain visible without moving or changing the HUD.
+      if(this.canvas.clientHeight<=470&&[this.p1,this.p2].some(f=>V8_BATCH2.has(f.def.id)&&f.superSequence)){
+        desiredZ=Math.min(11.7,desiredZ+.78+(airY>.6?.32:0));
+        midY+=.18;
+      }
     }
 
     this.camZoomBoost = Math.max(0, this.camZoomBoost - dt * 1.6);

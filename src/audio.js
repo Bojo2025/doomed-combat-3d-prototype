@@ -82,7 +82,7 @@ class SoundEngine {
     const loadOne = async(name) => {
       for(let attempt=0;attempt<3;attempt++){
         try {
-          const res = await fetch("assets/audio/" + name + (name.startsWith("v3/")?".wav":".ogg"),attempt?{cache:"reload"}:{});
+          const res = await fetch("assets/audio/" + name + (name.startsWith("v3/")?".wav":".ogg")+ (["v3/ironwolf_power3","v3/ironwolf_power4","v3/web_slinger_power4"].includes(name)?"?v=combat-v8-20261228":""),attempt?{cache:"reload"}:{});
           if (!res.ok) throw new Error("HTTP " + res.status);
           const arr = await res.arrayBuffer();
           const buf = await this.ctx.decodeAudioData(arr);

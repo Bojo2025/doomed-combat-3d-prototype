@@ -648,7 +648,7 @@ export function buildClipsForRig(rig) {
   const invYaw = yaw.clone().invert();
   const positionDelta = new THREE.Vector3();
   const armBasis = {};
-  const mr=rig.fighterId==="apex_vector";
+  const mr=rig.fighterId==="apex_vector"||rig.anatomicalBatch2;
   const basisFor=n=>mr?(rig.boneRest[n]?.combatBasis||yaw):yaw;
   for (const side of ["Left", "Right"]) {
     const upper = rig.boneRest?.[side + "LowerArm"]?.pos;
