@@ -73,7 +73,7 @@ export async function preloadFighterModels(fighterIds = []) {
         return Promise.resolve(s);
       }
       if (_glbPromiseCache.has(id)) return _glbPromiseCache.get(id);
-      const url = GLB_FIGHTER_MODELS[id] + "?v=combat-v3-playtest4-20261228";
+      const url = GLB_FIGHTER_MODELS[id] + "?v=combat-v3-playtest5-20261228";
       const p = new Promise((resolve, reject) => {
         _gltfLoader.load(
           url,

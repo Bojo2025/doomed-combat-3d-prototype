@@ -5,7 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>DOOMED COMBAT 3D — Bojo Solutions</title>
   <link rel="icon" type="image/png" href="assets/icon-512.png" />
-  <link rel="stylesheet" href="styles/kombat.css?v=combat-v3-playtest4-20261228" />
+  <link rel="preload" as="image" href="assets/characters/portrait_web_slinger.webp" />
+  <link rel="preload" as="image" href="assets/characters/portrait_ironwolf.webp" />
+  <link rel="preload" as="image" href="assets/characters/portrait_prism_veil.webp" />
+  <link rel="preload" as="image" href="assets/characters/portrait_pyronova.webp" />
+  <link rel="stylesheet" href="styles/kombat.css?v=combat-v3-playtest5-20261228" />
 </head>
 <body>
   <div id="game-shell">
@@ -23,7 +27,7 @@
         </div>
       </div>
       <div class="title-content v110-home">
-        <div class="studio-badge">BOJO SOLUTIONS • COMBAT V3 • PLAYTEST BUILD</div>
+        <div class="studio-badge">BOJO SOLUTIONS • COMBAT V5 • PLAYTEST BUILD</div>
         <h1 class="game-logo">
           <span class="logo-doomed">DOOMED</span>
           <span class="logo-kombat">COMBAT 3D</span>
@@ -271,7 +275,7 @@
           <h2 class="modal-title">DOOMED COMBAT</h2>
           <div class="pause-grid">
             <button id="btn-pause-resume" class="btn-primary">RESUME</button>
-            <button id="btn-pause-moves" class="btn-training">MOVE LIST &amp; COMBOS</button>
+            <button id="btn-pause-moves" class="btn-training">CONTROLS &amp; MOVES</button>
             <button id="btn-pause-restart" class="btn-secondary">RESTART MATCH</button>
             <button id="btn-pause-select" class="btn-secondary">CHARACTER SELECT</button>
             <button id="btn-pause-sound" class="btn-secondary">SOUND: ON</button>
@@ -287,7 +291,7 @@
           <h2 id="movelist-fighter-title" class="modal-title">FIGHTER MOVES</h2>
           <div id="movelist-content" class="movelist-body"></div>
           <div class="modal-actions">
-            <button id="btn-movelist-close" class="btn-primary">BACK TO FIGHT</button>
+            <button id="btn-movelist-close" class="btn-primary">BACK TO PAUSE</button>
           </div>
         </div>
       </div>
@@ -312,6 +316,6 @@
     </section>
   </div>
 
-  <script type="module" src="src/app.js?v=combat-v3-playtest4-20261228"></script>
+  <script type="module" src="src/app.js?v=combat-v3-playtest5-20261228"></script>
 </body>
 </html>

@@ -5,12 +5,12 @@
 // ============================================================================
 import * as THREE from "../vendor/three.module.min.js";
 import { RoomEnvironment } from "../vendor/RoomEnvironment.js";
-import { buildFighterRig3D, getFighterWeightProfile, preloadFighterModels, hasGlbModel } from "./rig3d.js?v=combat-v3-playtest4-20261228";
-import { ANIMATION_CLIPS, LOOPING_STATES, buildClipsForRig } from "./animations3d.js?v=combat-v3-playtest4-20261228";
+import { buildFighterRig3D, getFighterWeightProfile, preloadFighterModels, hasGlbModel } from "./rig3d.js?v=combat-v3-playtest5-20261228";
+import { ANIMATION_CLIPS, LOOPING_STATES, buildClipsForRig } from "./animations3d.js?v=combat-v3-playtest5-20261228";
 import { sound } from "./audio.js";
-import {applyMocapClips,plantFeet} from "./realism_motion.js?v=combat-v3-playtest4-20261228";
+import {applyMocapClips,plantFeet} from "./realism_motion.js?v=combat-v3-playtest5-20261228";
 import {KITS,makePowerSpecs,addPowerClips,initV3Fighter,updateV3Visual} from "./combat_kits.js";
-import {prepareRealism,dressArena} from "./realism_arena.js?v=combat-v3-playtest4-20261228";
+import {prepareRealism,dressArena} from "./realism_arena.js?v=combat-v3-playtest5-20261228";
 
 const ARENA_MIN_X = -6.8;
 const ARENA_MAX_X = 6.8;

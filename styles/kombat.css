@@ -1803,3 +1803,16 @@ html { -webkit-text-size-adjust: 100% !important; text-size-adjust: 100% !import
  #screen-select .select-diff-wrap{margin-left:0}
  #screen-select .fighter-slot img{width:min(100%,170px)}
 }
+
+/* Playtest V5: long menu labels always wrap, never ellipsize. */
+#screen-title .title-content.v110-home{width:min(64%,560px);max-width:96%;min-width:0}
+#screen-title .title-buttons{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:clamp(5px,1.2dvh,10px)!important}
+#screen-title .title-buttons button{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere;min-width:0;min-height:40px;height:auto;line-height:1.25!important;padding:clamp(7px,1.7dvh,13px) clamp(8px,1.5vw,15px)!important;font-size:clamp(11px,1.35vw,14px)!important;letter-spacing:.035em}
+@media(max-width:600px) and (orientation:portrait){
+ #screen-title .title-content.v110-home{width:min(91%,470px)}
+ #screen-title .title-buttons{grid-template-columns:1fr!important}
+}
+@media(max-height:470px) and (orientation:landscape){
+ #screen-title .title-content.v110-home{width:min(72%,520px)}
+ #screen-title .title-buttons button{min-height:30px;padding:6px 7px!important;font-size:clamp(10px,1.7vw,12px)!important}
+}

@@ -2,14 +2,24 @@
 // DOOMED COMBAT v0.6 — UI Controller, Character Select, 8-Way Multi-Touch & Keyboard
 // ============================================================================
 
-import { HEROES, FACTIONS, PROTOTYPE_FALLBACK, ALL_FIGHTERS, FIGHTER_BY_ID, getSpecialForFighter, getFighterProfile } from "./fighters.js?v=combat-v3-playtest4-20261228";
+import { HEROES, FACTIONS, PROTOTYPE_FALLBACK, ALL_FIGHTERS, FIGHTER_BY_ID, getSpecialForFighter, getFighterProfile } from "./fighters.js?v=combat-v3-playtest5-20261228";
 import { STAGES, STAGE_BY_ID } from "./stages.js";
 import {KITS,FIGHTER_IDS} from "./combat_kits.js";
 import {icon,CONTROL_DESCS} from "./combat_icons.js";
-import { KombatEngine } from "./engine3d.js?v=combat-v3-playtest4-20261228";
+import { KombatEngine } from "./engine3d.js?v=combat-v3-playtest5-20261228";
 import { sound } from "./audio.js";
 
 sound.installUnlockListeners();
+// Begin loading and decoding all four portraits at boot, before character selection.
+const portraitCache=new Map();
+const portraitReady=Promise.allSettled(FIGHTER_IDS.map(id=>{
+ const url=FIGHTER_BY_ID[id].portrait, img=new Image();
+ img.loading="eager";img.decoding="async";img.src=url;portraitCache.set(id,img);
+ return img.decode();
+}));
+let portraitBatchReady=false,selectRequest=0;
+portraitReady.then(()=>{portraitBatchReady=true;});
+
 
 const screens = {
   title: document.getElementById("screen-title"),
@@ -230,7 +240,8 @@ document.getElementById("btn-random-opponent").addEventListener("click", () => {
 // ============================================================================
 // MODE NAVIGATION
 // ============================================================================
-function openSelect(mode) {
+async function openSelect(mode) {
+  const request=++selectRequest;
   sound.unlock();
   state.mode = mode;
   state.activeSlot = 1;
@@ -273,7 +284,8 @@ function openSelect(mode) {
   renderFactionTabs();
   updateSelectPreview();
   renderRoster();
-  showScreen("select");
+  if(!portraitBatchReady) await portraitReady;
+  if(request===selectRequest) showScreen("select");
 }
 
 document.getElementById("btn-select-back").addEventListener("click", () => showScreen("title"));
@@ -489,12 +501,21 @@ document.getElementById("btn-back-select").addEventListener("click", () => {
   document.getElementById("match-end-modal").classList.add("hidden");
   showScreen("select");
 });
+function clearPauseInput(){
+  keysDown.clear();engine.setJoystick(0,0);engine.setBlock(false);
+  engine.queuedAttack=null;engine.queuedAttackTimer=0;engine.queuedDash=0;
+  joyKnob.style.transform="translate(0px, 0px)"; updateJoyVisuals(0,0);
+}
 function openPauseMenu() {
+  if(!screens.fight.classList.contains("active")||!engine.running||engine.phase==="match_end")return;
+  clearPauseInput();
+  document.getElementById("movelist-modal").classList.add("hidden");
   engine.setPaused(true);
   document.getElementById("btn-pause-sound").textContent = sound.muted ? "SOUND: OFF" : "SOUND: ON";
   document.getElementById("pause-modal").classList.remove("hidden");
 }
 function closePauseMenu() {
+  clearPauseInput();
   document.getElementById("pause-modal").classList.add("hidden");
   document.getElementById("movelist-modal").classList.add("hidden");
   engine.setPaused(false);
@@ -507,7 +528,7 @@ function openMoveList() {
   document.getElementById("movelist-fighter-title").textContent = p1.name + " — " + pr.archetype;
   const kit=KITS[p1.id];
   document.getElementById("movelist-content").innerHTML=
-   '<div class="ml-box"><h4>CONTROLS</h4>'+Object.values(CONTROL_DESCS).map(([k,v,n,key])=>'<div class="ml-row"><span class="mini-icon">'+icon(k,v)+n+'</span><span class="ml-cmd">'+key+'</span></div>').join("")+'<div class="ml-row"><span>Diagonal jump</span><span class="ml-cmd">NW/NE or W+A/D</span></div><div class="ml-row"><span>Guard</span><span class="ml-cmd">SHIFT</span></div></div>'+
+   '<div class="ml-box"><h4>CONTROLS</h4><div class="ml-row"><span>Move / jump / crouch</span><span class="ml-cmd">ARROWS / WASD</span></div>'+Object.values(CONTROL_DESCS).map(([k,v,n,key])=>'<div class="ml-row"><span class="mini-icon">'+icon(k,v)+n+'</span><span class="ml-cmd">'+key+'</span></div>').join("")+'<div class="ml-row"><span>Diagonal jump</span><span class="ml-cmd">NW/NE or W+A/D</span></div><div class="ml-row"><span>Guard</span><span class="ml-cmd">SHIFT</span></div></div>'+
    '<div class="ml-box"><h4>'+p1.name+' POWERS</h4>'+kit.powers.map(([cmd,label,kind,cd],i)=>'<div class="ml-row"><span class="mini-icon">'+icon(kind)+label+'</span><span class="ml-cmd">'+(i+1)+' • '+cd+'s</span></div>').join("")+
    kit.combos.map(([name],i)=>'<div class="ml-row"><span class="mini-icon">'+icon(i?"combo2":"combo")+name+'</span><span class="ml-cmd">'+(i+5)+'</span></div>').join("")+'<div class="ml-row"><span class="mini-icon">'+icon("burst")+kit.super[0]+'</span><span class="ml-cmd">SPACE • 100%</span></div><p>'+kit.passive+'</p></div>';
   document.getElementById("pause-modal").classList.add("hidden");
@@ -517,7 +538,7 @@ function openMoveList() {
 document.getElementById("btn-quit-fight").addEventListener("click", openPauseMenu);
 document.getElementById("btn-pause-resume").addEventListener("click", closePauseMenu);
 document.getElementById("btn-pause-moves").addEventListener("click", openMoveList);
-document.getElementById("btn-movelist-close").addEventListener("click", closePauseMenu);
+document.getElementById("btn-movelist-close").addEventListener("click", openPauseMenu);
 document.getElementById("btn-pause-restart").addEventListener("click", launchCurrentFight);
 document.getElementById("btn-pause-select").addEventListener("click", () => {
   closePauseMenu(); engine.stop(); showScreen("select");
@@ -749,6 +770,14 @@ window.addEventListener("keydown", (e) => {
   if (!screens.fight.classList.contains("active")) return;
   if (["ArrowLeft","ArrowRight","ArrowUp","ArrowDown","Space"].includes(e.code)) e.preventDefault();
   if (e.repeat) return;
+  if(e.code==="Escape"){
+    e.preventDefault();
+    if(!document.getElementById("movelist-modal").classList.contains("hidden"))openPauseMenu();
+    else if(!document.getElementById("pause-modal").classList.contains("hidden"))closePauseMenu();
+    else openPauseMenu();
+    return;
+  }
+  if(engine.paused)return;
   sound.unlock();
   keysDown.add(e.code);
 
@@ -763,7 +792,6 @@ window.addEventListener("keydown", (e) => {
   else if (e.code === "KeyO" || e.code === "KeyL") engine.queueAttack("HP");
   else if (e.code === "Space" || e.code === "KeyP") { e.preventDefault(); engine.queueAttack("SPECIAL"); }
   else if (e.code === "ShiftLeft" || e.code === "ShiftRight" || e.code === "Semicolon") engine.setBlock(true);
-  else if (e.code === "Escape") { engine.stop(); showScreen("select"); }
 
   syncKeyboardJoystick();
 });
