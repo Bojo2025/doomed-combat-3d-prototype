@@ -78,6 +78,11 @@ Object.assign(MOVE_SPECS.HP,{duration:.30,activeStart:.075,activeEnd:.205,hitsto
 Object.assign(MOVE_SPECS.HK,{duration:.31,activeStart:.08,activeEnd:.21,hitstop:.047});
 Object.assign(MOVE_SPECS.LK,{duration:.27,activeStart:.065,activeEnd:.18,hitstop:.038});
 Object.assign(MOVE_SPECS.UPPERCUT,{duration:.34,activeStart:.095,activeEnd:.24,hitstop:.05,launchVy:9.8});
+// Shared normal input/recovery rules. Alternate variants of a basic still
+// count as the same attack family (e.g. crouching LP or an airborne punch).
+const BASIC_FAMILY={LP:"LP",CROUCH_PUNCH:"LP",AIR_PUNCH:"LP",HP:"HP",HOOK:"HP",UPPERCUT:"HP",HK:"HK",FRONT_KICK:"HK",AIR_KICK:"HK",LK:"LK",CROUCH_KICK:"LK",AIR_KNEE:"LK"};
+const REPEAT_DAMAGE=[1,.85,.65,.5,.25,.12],REPEAT_METER=[1,.55,.35,.2];
+const repeatValue=(table,n)=>table[Math.min(table.length-1,Math.max(0,(n||1)-1))];
 const COMBO_NAMES = [
   "DOUBLE STRIKE", "BRUTAL CHAIN", "SAVAGE KOMBO", "OBSIDIAN FURY",
   "GODLIKE ASSAULT", "DOOMSDAY ANNIHILATION",
@@ -507,6 +512,8 @@ export class KombatEngine3D {
       meter: 25,
       combo: 0,
       comboTimer: 0,
+      basicRepeat:0,basicFamily:null,basicRepeatTime:0,basicLinkCount:0,basicLinkTime:0,basicGuardGrace:0,basicWakeGrace:false,authoredChain:false,moveBlocked:false,
+      signatureLast:null,signatureRepeat:0,signatureRepeatTime:0,signatureActive:null,
       // Combat state machine
       actionState: "idle", // idle|walk_fwd|walk_back|dash|crouch|jump|land|attack|block|hitstun|air_tumble|knockdown_ground|getup|victory
       moveKey: null,
@@ -751,9 +758,9 @@ export class KombatEngine3D {
       f.x = sx; f.y = 0; f.vx = 0; f.vy = 0; f.facing = face;
       f.grounded = true; f.crouching = false; f.blocking = false;f.plants={};f.jumpLatch=false;
       f.actionState = "idle"; f.moveKey = null; f.moveTimer = 0; f.moveHitDone = false; f.stunTimer = 0; f.knockdownTimer = 0;
-      f.aiCooldown = .4; f.aiIntent = "approach"; f.aiGuardTimer=0;f.aiReaction=null;f.aiObservedAttack=null; f.dashTimer = 0; f.damageDelay = 0; f.trainingHealDelay = 0;
+      f.aiCooldown = .4; f.aiIntent = "approach"; f.aiGuardTimer=0;f.aiReaction=null;f.aiObservedAttack=null;f.aiObservedTime=0;f.aiObservedChain=false;f.aiLastChainAt=-999;f.aiClock=0;f.aiGrace=.8+Math.random()*.4;f.aiOpening=["approach","idle","backoff"][Math.floor(Math.random()*3)];f.aiHistory=[];f.aiActivity=[];f.aiIndependentKey=null;f.aiIndependentAt=-999;f.aiIndependentRepeat=0;f.aiSignaturePressureUntil=0;f.aiEngageGuardSeen=false;f.aiNeutralAt=0;f.aiPunish=0;f.aiCounterPending=false; f.dashTimer = 0; f.damageDelay = 0; f.trainingHealDelay = 0;
       f.mixer.stopAllAction(); f.currentAnim = null; f.animBlend=null; f.wakeInvulnerable=0;f.plantGain=1; f.airAge=0; f.airDuration=0; f.jumpPhase="ground";f.trailFrom=null;f.mixer.timeScale = 1;
-      batchModule(f)?.restore?.(f);f.hammerInFlight=false;f.flightTarget=0;f.batchJuggleGrace=0;f.batchJuggleOwner=0;f.combo = 0; f.comboTimer = 0; f.comboPlan=[];f.superSequence=false;f.juggleCount=0;f.buff=null;f.buffTimer=0;f.cooldowns={};f.regenBudget=15;f.lastDamageTime=0;f.moveConfirmed=false;f.mechBlend=1;
+      batchModule(f)?.restore?.(f);f.hammerInFlight=false;f.flightTarget=0;f.batchJuggleGrace=0;f.batchJuggleOwner=0;f.combo = 0; f.comboTimer = 0; f.comboPlan=[];f.superSequence=false;f.juggleCount=0;f.buff=null;f.buffTimer=0;f.cooldowns={};f.regenBudget=15;f.lastDamageTime=0;f.moveConfirmed=false;f.mechBlend=1;f.basicRepeat=0;f.basicFamily=null;f.basicRepeatTime=0;f.basicLinkCount=0;f.basicLinkTime=0;f.basicGuardGrace=0;f.basicWakeGrace=false;f.authoredChain=false;f.moveBlocked=false;f.basicVaried=false;f.comboCommand=null;f.moveInputFamily=null;f.signatureLast=null;f.signatureRepeat=0;f.signatureRepeatTime=0;f.signatureActive=null;
       if (this.round > 1) {
         f.hp = f.maxHp; f.displayHp = f.maxHp;
       }
@@ -809,7 +816,13 @@ export class KombatEngine3D {
   setJoystick(nx, ny) { this.joyX = nx; this.joyY = ny; }
   setBlock(b) { this.blockHeld = !!b; }
   triggerDash(dir) { this.queuedDash = dir > 0 ? 1 : -1; }
-  queueAttack(cmd) { this.queuedAttack = cmd; this.queuedAttackTimer = 0.40; }
+  queueAttack(cmd) {
+    // Both touch pointerdown and keyboard keydown enter exactly this one slot.
+    // No overwrite, multi-action queue, or repeated tap extending its lifetime.
+    if(this.paused||this.phase!=="fight"||!cmd)return false;
+    if(this.queuedAttack&&this.queuedAttackTimer>0)return false;
+    this.queuedAttack=cmd;this.queuedAttackTimer=.40;return true;
+  }
 
   // ================= PARTICLE SYSTEM (BONE-ATTACHED IN 3D) =================
   _spawnParticles(worldPos, count, colorHex, opts = {}) {
@@ -1118,7 +1131,48 @@ export class KombatEngine3D {
            f.actionState === "block" || f.actionState === "jump";
   }
 
+  _normalFamily(f,cmd){
+    return BASIC_FAMILY[cmd]||null;
+  }
+  _recordBasicStart(f,key,cmd=key){
+    const family=BASIC_FAMILY[cmd]||BASIC_FAMILY[key];f.moveInputFamily=family||null;
+    if(!family){f.basicFamily=null;f.basicRepeat=0;f.basicRepeatTime=0;return;}
+    f.basicVaried=Boolean(f.basicFamily&&f.basicFamily!==family&&f.basicRepeatTime>0);
+    f.basicRepeat=f.basicFamily===family&&f.basicRepeatTime>0?(f.basicRepeat||0)+1:1;
+    f.basicFamily=family;f.basicRepeatTime=2;
+  }
+  _resetSignatureHistory(f){
+    f.signatureLast=null;f.signatureRepeat=0;f.signatureRepeatTime=0;
+  }
+  _finishSignatureCommand(f){
+    const active=f.signatureActive;if(!active)return;
+    f.cooldowns[active.key]=Math.max(f.cooldowns[active.key]||0,active.finishMin);
+    f.signatureActive=null;
+    // Measure inactivity from the end or interruption of a whole command,
+    // never from its internal authored combo phase.
+    f.signatureRepeatTime=active.historyTime||8;
+  }
+  _startSignatureCommand(f,cmd,key,base,combo=false){
+    this._finishSignatureCommand(f);
+    const repeat=f.signatureLast===cmd&&f.signatureRepeatTime>0?(f.signatureRepeat||0)+1:1;
+    const historyTime=combo?15:8;f.signatureLast=cmd;f.signatureRepeat=repeat;f.signatureRepeatTime=historyTime;
+    // The first execution and signature animations/damage are untouched.
+    // Repeat casts become less efficient than alternating different powers.
+    const multiplier=repeat===1?1:repeat===2?1.6:2.0;
+    const cooldown=combo?(repeat===1?base:repeat===2?9:12):base*multiplier;
+    const finishMin=combo?(repeat===1?.8:repeat===2?5.0:7.0):repeat===1?0:base*(repeat===2?.65:.90);
+    f.cooldowns[key]=cooldown;
+    f.signatureActive={key,finishMin,historyTime};
+  }
+  _canNormalCancel(f,cmd){
+    if(f.actionState!=="attack"||f.authoredChain||!f.moveConfirmed||f.comboPlan?.length)return false;
+    const old=f.moveInputFamily||BASIC_FAMILY[f.moveKey],next=this._normalFamily(f,cmd);
+    if(!old||old===next||(!next&&!/^POWER[1-4]$/.test(cmd)))return false;
+    const spec=MOVE_SPECS[f.moveKey];return f.moveTimer>=Math.max((spec?.activeEnd||.14)+.025,(spec?.duration||.3)*.80);
+  }
   _startAttack(f, cmd) {
+    if(!this._canAct(f)&&!this._canNormalCancel(f,cmd))return false;
+    if(f.signatureActive&&f.actionState!=="attack")this._finishSignatureCommand(f);
     const kit=KITS[f.def.id];
     if(kit){
       if(/^POWER[1-4]$/.test(cmd)){
@@ -1127,7 +1181,7 @@ export class KombatEngine3D {
         if(!f.grounded&&!MOVE_SPECS[key]?.airFollow&&!(["jetflight","stormflight"].includes(f.buff)&&f.buffTimer>0))return false;
         if(batchModule(f))f.comboPlan=[];
         if(key==="IW_SPIN"||key==="WS_QUAD"||key==="PY_RISE"||key==="WS_SWING"||key==="IW_LUNGE"||key==="VW_WAVE"||key==="VW_TRAP"||key==="PY_JET"||key==="WS_ZIP"||key==="WS_NET")f.comboPlan=[];
-        f.cooldowns[key]=cd;
+        this._startSignatureCommand(f,cmd,key,cd);this._recordBasicStart(f,key);f.comboCommand=null;
         sound.playV3Voice?.(f.def.id,"power"+(idx+1));
         return this._beginV3Move(f,key);
       }
@@ -1136,13 +1190,17 @@ export class KombatEngine3D {
         if(!f.grounded&&!(["jetflight","stormflight"].includes(f.buff)&&f.buffTimer>0))return false;
         if(isSuper&&f.meter<100&&!this.trainingMode)return false;
         if(!isSuper&&(f.cooldowns[cmd]||0)>0)return false;
-        if(isSuper){f.meter=Math.max(0,f.meter-100);sound.playV3Voice?.(f.def.id,"super");sound.playSuperCutIn?.();this.camZoomBoost=1.15;cinema(this,f,.52);this.slowMoTimer=.16;this.slowMoScale=.48;}
-        else {f.cooldowns[cmd]=2.25;}
+        if(isSuper){this._resetSignatureHistory(f);f.meter=Math.max(0,f.meter-100);sound.playV3Voice?.(f.def.id,"super");sound.playSuperCutIn?.();this.camZoomBoost=1.15;cinema(this,f,.52);this.slowMoTimer=.16;this.slowMoScale=.48;}
+        else {this._startSignatureCommand(f,cmd,cmd,2.25,true);}
         const [label,plan]=isSuper?kit.super:kit.combos[which];f.comboPlan=plan.slice(1);f.superSequence=isSuper;
+        this._recordBasicStart(f,cmd);f.comboCommand=isSuper?null:cmd;
         this._showBanner(label,f.def.name,kit.color,isSuper?700:410);document.getElementById("arena-banner")?.classList.add("v3-combo-banner");
         return this._beginV3Move(f,plan[0],true);
       }
-      if(MOVE_SPECS[cmd]?.power)return this._beginV3Move(f,cmd,true);
+      // Raw signature keys also route through the exact same public cooldown.
+      const powerIndex=kit.powers.findIndex(([key])=>key===cmd);
+      if(powerIndex>=0)return this._startAttack(f,"POWER"+(powerIndex+1));
+      if(MOVE_SPECS[cmd]?.power)return false;
       // An attack after invisibility reveals the character.
       if(f.buff==="cloak"){f.buff=null;f.buffTimer=0;}
     }
@@ -1175,8 +1233,9 @@ export class KombatEngine3D {
     f.actionState = "attack";
     f.moveKey = key;
     f.moveTimer = 0;
-    f.moveHitDone = false;
-    if (f.grounded) f.vx = f.facing*(key==="LP"?.5:key==="HP"?.85:0);
+    f.moveHitDone = false; f.authoredChain=false;f.moveBlocked=false;f.comboCommand=null;
+    this._recordBasicStart(f,key,cmd);this._resetSignatureHistory(f);
+    if (f.grounded) f.vx = f.facing*(key==="LP"?.5:key==="HP"?(f.def.id==="hex_sovereign"?1.75:.85):0);
     f.trailFrom=null;f.lungeLaunched=false;f.moveConfirmed=false;f.multiHits=0;f.nextMultiAt=0;f.powerFired=false;f.lastStrike=null;f.contactAt=-1;
     this._playAnim(f,key==="SPECIAL"&&f.def.id==="ironwolf"&&f.actions.feral_lunge?"feral_lunge":spec.anim,this._strikeBlend(spec),true);
     const a=f.actions[f.currentAnim];if(a)a.setEffectiveTimeScale(a.getClip().duration/spec.duration);
@@ -1194,9 +1253,9 @@ export class KombatEngine3D {
     }
     if (!this._canAct(f)) {
       if(f.actionState==="blockstun")f.blocking=this.blockHeld&&f.grounded;
-      if(f.actionState==="attack"&&f.moveConfirmed&&this.queuedAttack&&!f.comboPlan?.length&&f.moveTimer>Math.max(.095,(MOVE_SPECS[f.moveKey]?.activeStart||.06)+.035)){
+      if(this.queuedAttack&&this._canNormalCancel(f,this.queuedAttack)){
         const cmd=this.queuedAttack;this.queuedAttack=null;this.queuedAttackTimer=0;
-        if(!["DODGE","SPECIAL","COMBO1","COMBO2"].includes(cmd)&&this._startAttack(f,cmd))return;
+        if(this._startAttack(f,cmd))return;
       }
       this.queuedDash = 0;
       return;
@@ -1205,7 +1264,7 @@ export class KombatEngine3D {
     // Attack takes top priority
     if (this.queuedAttack) {
       const cmd = this.queuedAttack;
-      this.queuedAttack = null;
+      this.queuedAttack = null;this.queuedAttackTimer=0;
       if (this._startAttack(f, cmd)) return;
     }
 
@@ -1308,55 +1367,171 @@ export class KombatEngine3D {
     }
 
     const difficulty=this.difficulty;
-    const cfg=difficulty==="hard"?{min:.19,max:.45,guard:.48,power:.76,combo:.34,super:.9,walk:1.02,react:.052,idleGuard:.24,recover:.12}:
-      difficulty==="easy"?{min:.58,max:1.02,guard:.14,power:.22,combo:.075,super:.38,walk:.72,react:.18,idleGuard:.07,recover:.45}:
-      {min:.94,max:1.48,guard:.29,power:.27,combo:.04,super:.40,walk:.98,react:.055,idleGuard:.07,recover:1.02};
-    if (!this._canAct(f)) {
-      // Cool down while a move/recoil plays, but retain a readable post-move opening.
-      const normalRecoil=difficulty==="normal"&&["hitstun","blockstun","knockdown_air","knockdown_ground","getup"].includes(f.actionState);
-      f.aiCooldown=normalRecoil?Math.max(.10,Math.min(.25,(f.aiCooldown||0)-dt)):Math.max(difficulty==="normal"&&f.hp>=f.maxHp&&opp.actionState!=="attack"?1.95:cfg.recover,(f.aiCooldown||0)-dt*(difficulty==="easy"?.22:.78));
-      f.aiReaction=null;
-      if(difficulty==="normal"){
-        f.aiObservedAttack=opp.actionState==="attack"?opp.moveKey:null;f.aiObservedTime=opp.moveTimer;
-        if(f.actionState==="blockstun"){f.aiGuardTimer=Math.max(0,(f.aiGuardTimer||0)-dt);if(!f.aiGuardTimer)f.blocking=false;}
-      }else f.aiObservedAttack=null;
-      return;
-    }
-    const dist=Math.abs(opp.x-f.x),kit=KITS[f.def.id];
+    const cfg=difficulty==="hard"?{min:.25,max:.52,guard:.43,adapt:.91,power:.66,combo:.20,super:.80,walk:1.02,react:.09,idleGuard:.20,recover:.20}:
+      difficulty==="easy"?{min:1.72,max:2.24,guard:.10,adapt:.34,power:.22,combo:.035,super:.36,walk:.70,react:.24,idleGuard:.035,recover:1.08}:
+      {min:1.35,max:1.72,guard:.22,adapt:.75,power:.34,combo:.05,super:.58,walk:.94,react:.135,idleGuard:.11,recover:.82};
+    const dist=Math.abs(opp.x-f.x),kit=KITS[f.def.id],canAct=this._canAct(f);
+    const graceFrame=f.aiGrace>0;f.aiGrace=Math.max(0,(f.aiGrace||0)-dt);
+    f.aiClock=(f.aiClock||0)+dt;f.aiHistory=(f.aiHistory||[]).filter(a=>f.aiClock-a.at<=3);
+    f.aiActivity=(f.aiActivity||[]).filter(a=>f.aiClock-a.at<=3);
     f.aiCooldown=Math.max(0,(f.aiCooldown||0)-dt);
     f.aiGuardTimer=Math.max(0,(f.aiGuardTimer||0)-dt);
-    // Observe an actual animation startup once; no inspection of queued inputs.
-    const observed=opp.actionState==="attack"&&dist<2.5?opp.moveKey:null;
-    if(observed&&(observed!==f.aiObservedAttack||opp.moveTimer<(f.aiObservedTime||0))){
-      const remaining=(MOVE_SPECS[observed]?.activeStart||0)-opp.moveTimer;
-      if(difficulty==="normal"){
-        // Roll once during the visible startup; fast strikes need a shorter, still nonzero reaction.
-        if(f.grounded&&remaining>dt&&Math.random()<cfg.guard)f.aiReaction=Math.max(dt,Math.min(cfg.react+Math.random()*.025,remaining-dt));
-      }else if(f.grounded&&Math.random()<cfg.guard)f.aiReaction=cfg.react+Math.random()*.045;
-    } else if(!observed)f.aiReaction=null;
-    f.aiObservedAttack=observed;f.aiObservedTime=opp.moveTimer;
-    if(f.aiReaction!=null){f.aiReaction-=dt;if(f.aiReaction<=0){f.aiReaction=null;if(observed&&f.grounded){f.aiGuardTimer=.21+Math.random()*.17;f.aiCooldown=Math.max(f.aiCooldown,.24);}}}
-    if(f.aiGuardTimer>0&&f.grounded){f.aiIntent="block";f.blocking=true;f.vx=0;f.actionState="block";this._playAnim(f,"block",.07);return;}
-    if(f.aiReaction!=null&&f.grounded&&observed){
-      f.vx=0;f.actionState="idle";this._playAnim(f,"idle",.06);return;
+    // Committed adaptive retaliation lasts through guard, dodge and hit recovery.
+    if(canAct&&f.aiGuardTimer<=0)f.aiPunish=Math.max(0,(f.aiPunish||0)-dt);
+    // Observe only the public motion already playing, never queued player input.
+    const observed=opp.actionState==="attack"?opp.moveKey:null;
+    // Authored combo/super displays are one deliberate action, not separate spam.
+    if(!observed)f.aiObservedChain=false;
+    const starting=observed&&(observed!==f.aiObservedAttack||opp.moveTimer+.03<(f.aiObservedTime||0));
+    const isChain=!!(opp.superSequence||opp.comboPlan?.length);
+    let repeatedCommand=false;
+    if(starting&&!f.aiObservedChain){
+      f.aiActivity.push({key:(isChain?"chain:":"")+observed,at:f.aiClock});
+      // comboCommand / signatureActive identify the move already started and
+      // displayed, not any future queued phase. Only independent starts count.
+      const signedKey=opp.comboCommand||opp.signatureActive?.key||(opp.superSequence?"SUPER":null);
+      const independent=signedKey?"signature:"+signedKey:observed;
+      const same=independent===f.aiIndependentKey&&f.aiClock-(f.aiIndependentAt||0)<=11;
+      f.aiIndependentRepeat=same?(f.aiIndependentRepeat||1)+1:1;
+      f.aiIndependentKey=independent;f.aiIndependentAt=f.aiClock;
+      repeatedCommand=!!signedKey&&f.aiIndependentRepeat>=2;
+      if(!same)f.aiSignaturePressureUntil=0;
+      if(repeatedCommand){
+        f.aiSignaturePressureUntil=f.aiClock+6;
+        const spec=MOVE_SPECS[observed],inReach=dist<Math.max(3.4,(spec?.range||0)+.40);
+        const rate=difficulty==="easy"?.36:difficulty==="hard"?.91:.80;
+        if(inReach&&!f.aiPunish&&!f.aiCounterPending&&!f.aiReaction&&Math.random()<rate){
+          f.aiReaction={delay:cfg.react+Math.random()*.045,expires:f.aiClock+1.5,key:String(signedKey),adaptive:true,kind:Math.random()<.18?"dodge":"guard"};
+          this.v3Events.push("ai:adapt:signature:"+signedKey);if(this.v3Events.length>100)this.v3Events.shift();
+        }
+      }else if(isChain&&canAct&&f.grounded&&!f.aiPunish&&!f.aiCounterPending&&!f.aiReaction){
+        // One ordinary reaction to the visible start of an authored chain.
+        // Its internal phases never earn separate defense or spam rolls.
+        const spec=MOVE_SPECS[observed],rate=difficulty==="normal"?.24:cfg.guard;
+        if(spec&&!spec.buff&&dist<Math.max(2.4,(spec.range||0)+.25)&&Math.random()<rate){
+          f.aiReaction={delay:cfg.react+Math.random()*.045,expires:f.aiClock+.68,key:observed,adaptive:false,kind:"guard"};
+          this.v3Events.push("ai:chain_guard:"+observed);
+        }
+      }
     }
-    f.blocking=false;
+    if(observed&&isChain)f.aiObservedChain=true;
+    const repeatedPressure=f.aiSignaturePressureUntil>f.aiClock;
+    if(observed&&f.aiObservedChain)f.aiLastChainAt=f.aiClock;
+    const recentChain=f.aiClock-(f.aiLastChainAt??-999)<3;
+    const engaged=difficulty==="normal"&&(new Set(f.aiActivity.map(a=>a.key)).size>=2||repeatedPressure||recentChain);
+    if(engaged){
+      // An actively fighting opponent deserves a livelier reply, independent of
+      // their health or hidden inputs. Idle-player pressure stays unchanged.
+      Object.assign(cfg,{min:.25,max:.42,recover:.23,power:.52,combo:.20,super:.68});
+      f.aiCooldown=Math.min(cfg.max,f.aiCooldown);
+    }
+    if(observed&&!f.aiObservedChain&&!repeatedCommand&&(observed!==f.aiObservedAttack||opp.moveTimer+.03<(f.aiObservedTime||0))){
+      const spec=MOVE_SPECS[observed];
+      if(spec&&!spec.buff){
+        f.aiHistory.push({key:observed,at:f.aiClock});
+        const repeats=f.aiHistory.filter(a=>a.key===observed).length;
+        const adaptive=repeats>=3, inReach=dist < Math.max(2.4,(spec.range||0)+.25);
+        if(inReach&&f.grounded&&!f.aiPunish&&!f.aiCounterPending&&!f.aiReaction&&(adaptive||canAct)&&Math.random()<(adaptive?cfg.adapt:cfg.guard)){
+          // Response has human-like reaction latency. Fast strikes can beat it.
+          const roll=Math.random();
+          f.aiReaction={delay:cfg.react+Math.random()*.045,expires:f.aiClock+.68,key:observed,adaptive,kind:adaptive&&roll<.24?"dodge":"guard"};
+          if(adaptive){this.v3Events.push("ai:adapt:"+observed);if(this.v3Events.length>100)this.v3Events.shift();}
+        }
+      }
+    }
+    f.aiObservedAttack=observed;f.aiObservedTime=opp.moveTimer;
+    if(f.aiReaction){f.aiReaction.delay-=dt;if(f.aiClock>f.aiReaction.expires)f.aiReaction=null;}
+    // A counter callout requires an actual confirmed impact, not an attempted attack.
+    if(f.aiCounterPending&&f.moveConfirmed){f.aiCounterPending=false;this._showBanner("COUNTER!",f.def.name,"#ffce65",460);document.getElementById("arena-banner")?.classList.add("v3-combo-banner");this.v3Events.push("ai:counter:hit");}else if(f.aiCounterPending&&f.actionState!=="attack")f.aiCounterPending=false;
+    if(!canAct){
+      if(f.actionState==="blockstun"&&!f.aiEngageGuardSeen){
+        f.aiEngageGuardSeen=true;
+        if(engaged&&f.aiPunish<=0&&Math.random()<.32){f.aiPunish=.95;f.aiCooldown=0;f.aiGuardTimer=0;f.aiReaction=null;}
+      }else if(f.actionState!=="blockstun")f.aiEngageGuardSeen=false;
+      const recoil=["hitstun","blockstun","knockdown_air","knockdown_ground","getup","land"].includes(f.actionState);
+      if(engaged&&recoil)f.aiCooldown=Math.min(repeatedPressure?.08:.08,f.aiCooldown||.08);
+      else f.aiCooldown=Math.max(cfg.recover,f.aiCooldown);
+      if(f.actionState==="blockstun"&&f.aiPunish>0)f.aiGuardTimer=0;
+      if(f.actionState==="blockstun"&&!f.aiGuardTimer)f.blocking=false;
+      return;
+    }
+    f.aiEngageGuardSeen=false;
+    // The grace begins only after the intro actually finishes, including round 2/3.
+    if(graceFrame){
+      f.aiReaction=null;f.aiPunish=0;f.blocking=false;f.crouching=false;
+      const opening=f.aiOpening;
+      if(opening==="approach"&&dist>1.65){f.vx=f.facing*f.wp.walkSpeed*.72;f.actionState="walk_fwd";}
+      else if(opening==="backoff"&&dist<5.4){f.vx=-f.facing*f.wp.walkSpeed*.52;f.actionState="walk_back";}
+      else{f.vx=0;f.actionState="idle";}
+      this._playAnim(f,f.actionState,.08);return;
+    }
+    if(f.aiReaction&&f.aiReaction.delay<=0&&f.grounded){
+      const r=f.aiReaction;f.aiReaction=null;
+      // React to startup or recovery visible on-screen; no perfect prediction.
+      if(r.adaptive){f.aiPunish=1.25;f.aiCooldown=0;}
+      if(r.kind==="dodge"&&dist<2.5&&this._startAttack(f,"DODGE")){
+        f.aiCooldown=Math.max(f.aiCooldown,.20);this.v3Events.push("ai:dodge:"+r.key);return;
+      }
+      f.aiGuardTimer=r.adaptive?.24+Math.random()*.10:difficulty==="normal"?.31+Math.random()*.11:.20+Math.random()*.13;
+      f.aiNeutralAt=f.aiClock+f.aiGuardTimer+.22;
+      f.aiCooldown=Math.max(f.aiCooldown,.15);this.v3Events.push("ai:guard:"+r.key);
+    }
+    // Between attacks, occasionally keep guard up against a recently aggressive
+    // opponent. This independent timer is not aligned to their next input/frame.
+    if(f.aiGuardTimer<=0&&!f.aiReaction&&f.grounded&&dist<1.75&&f.aiPunish<=0&&
+       f.aiHistory.some(a=>f.aiClock-a.at<1.40)&&f.aiClock>=(f.aiNeutralAt||0)){
+      f.aiNeutralAt=f.aiClock+.55+Math.random()*.26;
+      if(Math.random()<(difficulty==="hard"?.56:difficulty==="normal"?.30:.12)){
+        f.aiGuardTimer=.35+Math.random()*.11;
+        f.aiNeutralAt+=f.aiGuardTimer*.50;
+        this.v3Events.push("ai:neutral_guard");
+      }
+    }
+    if(f.aiGuardTimer>0&&f.grounded){
+      f.aiIntent="block";f.blocking=true;f.vx=0;f.actionState="block";this._playAnim(f,"block",.07);return;
+    }
+    f.blocking=false;f.crouching=false;
     if(f.aiIntent==="block")f.aiIntent="approach";
+    const attempt=cmd=>{
+      if(!this._startAttack(f,cmd))return false;
+      f.aiIntent="approach";f.aiCooldown=(cfg.min+Math.random()*(cfg.max-cfg.min))*(cmd==="SPECIAL"?1.18:1);
+      if(/^(POWER|COMBO)/.test(cmd)||cmd==="SPECIAL")f.aiCooldown+=difficulty==="normal"?.12:0;
+      return true;
+    };
+    const close=dist<1.40, mid=dist<4.9;
+    if(f.aiPunish>0&&f.grounded){
+      const enemySpec=MOVE_SPECS[observed],recovering=opp.actionState!=="attack"||opp.moveTimer>(enemySpec?.activeEnd||999);
+      // A precommitted fast riposte can also interrupt visible startup; it cannot
+      // cancel our own current move/stun or evade an active hit without defense.
+      const startup=observed&&opp.moveTimer<Math.min(.10,(enemySpec?.activeStart||0)*.65);
+      if((recovering||startup)&&!["knockdown_ground","getup"].includes(opp.actionState)){
+        const clearRecovery=observed&&opp.moveTimer>(enemySpec?.activeEnd||999);
+        let cmd=dist<1.42?(Math.random()<(startup?.92:clearRecovery?.22:.48)?"LP":"HP"):null;
+        if(!cmd&&kit&&dist<4.5){
+          const p=kit.powers.map(([key],i)=>({key,cmd:"POWER"+(i+1),spec:MOVE_SPECS[key]})).filter(({spec,key})=>spec&&spec.damage>0&&!spec.buff&&!(f.cooldowns[key]>0)&&
+            (spec.projectile||spec.zip||spec.field&&dist<=spec.range-.15||spec.advance&&dist<=1.1+spec.advance*spec.activeEnd));
+          p.sort((a,b)=>a.spec.activeStart-b.spec.activeStart);cmd=p[0]?.cmd||null;
+        }
+        if(cmd&&attempt(cmd)){f.aiPunish=0;f.aiCounterPending=true;this.v3Events.push("ai:counter:attempt:"+cmd);return;}
+      }
+      if(dist>1.12){f.vx=f.facing*f.wp.walkSpeed*cfg.walk;f.actionState="walk_fwd";this._playAnim(f,"walk_fwd",.08);}
+      else{f.vx=0;f.actionState="idle";this._playAnim(f,"idle",.07);}
+      return;
+    }
     if(f.aiCooldown<=0){
       f.aiCooldown=cfg.min+Math.random()*(cfg.max-cfg.min);f.aiIntent="approach";
-      const attempt=cmd=>{if(!this._startAttack(f,cmd))return false; f.aiIntent="approach";f.aiCooldown*=cmd==="SPECIAL"?1.25:1;if(difficulty==="normal"&&(/^(POWER|COMBO)/.test(cmd)||cmd==="SPECIAL"))f.aiCooldown+=.34;return true;};
-      const close=dist<1.36, mid=dist<4.8;
       if(close&&f.grounded&&Math.random()<cfg.idleGuard){
-        f.aiGuardTimer=.18+Math.random()*.15;f.aiIntent="block";f.blocking=true;f.vx=0;f.actionState="block";this._playAnim(f,"block",.07);return;
+        f.aiGuardTimer=.25+Math.random()*.15;f.aiIntent="block";f.blocking=true;f.vx=0;f.actionState="block";this._playAnim(f,"block",.07);return;
       }
+      if(opp.actionState==="knockdown_ground"||opp.actionState==="getup"){f.aiIntent="backoff";return;}
       if(kit&&f.meter>=100&&dist<2.1&&Math.random()<cfg.super&&attempt("SPECIAL"))return;
-      if(kit&&close&&Math.random()<(difficulty==="normal"&&f.hp<f.maxHp?.15:cfg.combo)){
+      if(kit&&close&&Math.random()<cfg.combo){
         const c=Math.random()<.5?"COMBO1":"COMBO2";if(attempt(c)||attempt(c==="COMBO1"?"COMBO2":"COMBO1"))return;
       }
       if(kit&&mid&&Math.random()<cfg.power){
         const viable=kit.powers.map(([key],i)=>({spec:MOVE_SPECS[key],cmd:"POWER"+(i+1),key})).filter(({spec,key})=>{
           if(!spec||(f.cooldowns[key]||0)>0)return false;
-          if(spec.buff==="regen"&&f.hp>f.maxHp-5)return false;
+          if(spec.buff==="regen"&&(f.hp>f.maxHp-5||f.regenBudget<2))return false;
           if(spec.buff&&f.buffTimer>0)return false;
           if(spec.buff)return dist<2.5||["jetflight","stormflight","ignite"].includes(spec.buff);
           return close||spec.projectile||spec.zip||spec.field&&dist<spec.range-.25||spec.advance&&dist<1.55+spec.advance*(spec.activeEnd-spec.activeStart*.45);
@@ -1364,13 +1539,13 @@ export class KombatEngine3D {
         if(viable.length&&attempt(viable[Math.floor(Math.random()*viable.length)].cmd))return;
       }
       if(close){
-        if(opp.actionState==="knockdown_ground"||opp.actionState==="getup"){f.aiIntent="backoff";return;}
-        const r=Math.random(), cmd=r<.33?"LP":r<.60?"HP":r<.81?"HK":"LK";
-        if(difficulty!=="easy"&&r>.92&&opp.y>.22){f.crouching=true;if(attempt("HP")){f.crouching=false;return;}f.crouching=false;}
+        const r=Math.random(),cmd=r<.26?"LP":r<.54?"HP":r<.77?"HK":"LK";
         if(attempt(cmd))return;
       }
-      if(difficulty==="easy"&&Math.random()<.30)f.aiIntent="idle";
-      else if(dist<1.26&&Math.random()<.12)f.aiIntent="backoff";
+      // Short neutral beats keep the CPU readable rather than relentlessly pursuing.
+      if(Math.random()<(difficulty==="easy"?.28:.07))f.aiIntent="idle";
+      else if(dist<1.26&&Math.random()<.10)f.aiIntent="backoff";
+      else if(!close&&dist<2.8)f.aiCooldown=Math.min(f.aiCooldown,.28);
     }
     if(f.aiIntent==="approach"&&dist>1.05){
       f.vx=f.facing*f.wp.walkSpeed*cfg.walk;f.actionState="walk_fwd";this._playAnim(f,"walk_fwd",.08);
@@ -1383,6 +1558,18 @@ export class KombatEngine3D {
 
   _updateFighter(f, opp, dt) {
     f.wakeInvulnerable=Math.max(0,(f.wakeInvulnerable||0)-dt);f.batchJuggleGrace=Math.max(0,(f.batchJuggleGrace||0)-dt);
+    // The two-second fatigue reset means a voluntary pause: only count
+    // actionable neutral frames, not an attack's own recovery or time the
+    // fighter is forced to spend in recoil, knockdown or get-up.
+    if(this.phase==="fight"&&this._canAct(f))f.basicRepeatTime=Math.max(0,(f.basicRepeatTime||0)-dt);
+    if(!f.basicRepeatTime){f.basicRepeat=0;f.basicFamily=null;}
+    f.basicLinkTime=Math.max(0,(f.basicLinkTime||0)-dt);if(!f.basicLinkTime)f.basicLinkCount=0;
+    f.basicGuardGrace=Math.max(0,(f.basicGuardGrace||0)-dt);
+    if(f.signatureActive&&f.actionState!=="attack")this._finishSignatureCommand(f);
+    if(!f.signatureActive){
+      f.signatureRepeatTime=Math.max(0,(f.signatureRepeatTime||0)-dt);
+      if(!f.signatureRepeatTime)this._resetSignatureHistory(f);
+    }
     let motionDt=dt;
     if(KITS[f.def.id]){
       for(const k of Object.keys(f.cooldowns||{}))f.cooldowns[k]=Math.max(0,f.cooldowns[k]-dt);
@@ -1451,7 +1638,16 @@ export class KombatEngine3D {
           speed: 4.5, dirX: f.facing, scale: 1.3, life: 0.28,
         });
       }
-      if (!spec || f.moveTimer >= spec.duration+(spec.projectile&&f.comboPlan?.length&&!f.moveConfirmed ? .58 : 0)) {
+      // A standalone heavy punch has a genuinely punishable dead recovery on
+      // block or whiff. Authored combo attacks keep their original timing.
+      if(!f.authoredChain&&f.moveKey==="HP"&&f.grounded&&f.moveTimer>=spec.activeEnd)f.vx=0;
+      const heavyRecovery=!f.authoredChain&&f.moveKey==="HP"?(f.moveBlocked?.16:!f.moveConfirmed?.20:.04):0;
+      // Repeated normal strings become progressively easier to punish.
+      // First/second attack and authored combo timing are unchanged.
+      const repeatRecovery=!f.authoredChain&&BASIC_FAMILY[f.moveKey]&&(f.basicRepeat||0)>=3
+        ? (["HP","HK"].includes(f.moveInputFamily)?(f.basicRepeat===3?.20:f.basicRepeat>=6?.40:.30):(f.basicRepeat===3?.09:.15)) : 0;
+      if (!spec || f.moveTimer >= spec.duration+heavyRecovery+repeatRecovery+(spec.projectile&&f.comboPlan?.length&&!f.moveConfirmed ? .58 : 0)) {
+        this._finishSignatureCommand(f);f.comboCommand=null;
         f.comboPlan=[];f.superSequence=false;f.moveKey=null;if(f.grounded)f.vx=0;
         f.actionState=f.grounded?"idle":"jump";
         if(!f.grounded){f.airAge=0;f.airDuration=(f.vy+Math.sqrt(f.vy*f.vy+2*BASE_GRAVITY*f.wp.gravityMult*f.y))/(BASE_GRAVITY*f.wp.gravityMult);}
@@ -1489,7 +1685,9 @@ export class KombatEngine3D {
       f.vx=f.vy=f.y=0;f.grounded=true;
       f.stunTimer-=dt;const a=f.actions.getup;
       if(f.stunTimer<=0&&a.time>=a.getClip().duration-.025){
-        f.actionState="idle";f.plants={};f.plantGain=0;f.wakeInvulnerable=WAKE_GRACE;this._playAnim(f,"idle",.09);
+        f.actionState="idle";f.plants={};f.plantGain=0;f.wakeInvulnerable=WAKE_GRACE;
+        if(f.basicWakeGrace){f.basicGuardGrace=Math.max(f.basicGuardGrace||0,.50);f.basicWakeGrace=false;}
+        this._playAnim(f,"idle",.09);
       }
     }
 
@@ -1643,12 +1841,12 @@ export class KombatEngine3D {
     // A cloak evades one real contact, barriers absorb and reflex counter reverses.
     if(def.buffTimer>0&&def.buff==="cloak"){def.buff=null;def.buffTimer=0;att.moveHitDone=true;this._spawnParticles(impactPos,14,"#79e8ff",{speed:2.8,life:.28});this.v3Events.push("cloak evasion");return;}
     if(def.buffTimer>0&&def.buff==="counter"){
-      def.buff=null;def.buffTimer=0;att.moveHitDone=true;this._beginV3Move(def,"IW_CLAW",true);att.actionState="hitstun";att.moveKey=null;att.comboPlan=[];att.stunTimer=.24;this._playAnim(att,"hit_mid",.025,true);sound.playV3Impact?.("claw",true);return;
+      def.buff=null;def.buffTimer=0;att.moveHitDone=true;this._finishSignatureCommand(def);this._finishSignatureCommand(att);this._beginV3Move(def,"IW_CLAW",true);att.actionState="hitstun";att.moveKey=null;att.comboPlan=[];att.stunTimer=.24;this._playAnim(att,"hit_mid",.025,true);sound.playV3Impact?.("claw",true);return;
     }
     const defense=def.buffTimer>0?def.buff:null;const defenseSpec=MOVE_SPECS[def.moveKey];
     if(defenseSpec?.evade&&def.actionState==="attack"&&def.moveTimer<defenseSpec.duration*.52){att.moveHitDone=true;this.v3Events.push(def.def.id+":roll evade");this._spawnParticles(impactPos,9,"#ffffff",{speed:3,life:.24});return;}
     if(defense==="rebound"||defense==="deflect"){
-      const key=defense==="rebound"?"MF_REBOUND_HIT":"VP_WAVE";def.buffTimer=0;def.buff=null;att.moveHitDone=true;att.comboPlan=[];att.superSequence=false;att.actionState="hitstun";att.stunTimer=.27;att.moveKey=null;this._playAnim(att,"hit_mid",.025,true);this._beginV3Move(def,key,true);this._spawnShockwave(impactPos,KITS[def.def.id].color,2.25);sound.playV3Impact?.(defense==="rebound"?"elastic":"guard",true);this.hitstopTimer=.045;this.lastHitstopMs=45;this.v3Events.push(def.def.id+":counter:"+key);return;
+      const key=defense==="rebound"?"MF_REBOUND_HIT":"VP_WAVE";this._finishSignatureCommand(def);this._finishSignatureCommand(att);def.buffTimer=0;def.buff=null;att.moveHitDone=true;att.comboPlan=[];att.superSequence=false;att.actionState="hitstun";att.stunTimer=.27;att.moveKey=null;this._playAnim(att,"hit_mid",.025,true);this._beginV3Move(def,key,true);this._spawnShockwave(impactPos,KITS[def.def.id].color,2.25);sound.playV3Impact?.(defense==="rebound"?"elastic":"guard",true);this.hitstopTimer=.045;this.lastHitstopMs=45;this.v3Events.push(def.def.id+":counter:"+key);return;
     }
     if(defense==="granite"||defenseSpec?.armor&&def.actionState==="attack"){
       const chip=Math.max(1,Math.round(spec.damage*(defense==="granite"?.10:.28)));this._damage(def,chip,1);att.moveConfirmed=true;this._spawnShockwave(impactPos,"#8bcfff",1.7);this._spawnParticles(impactPos,10,"#a9c9e5",{speed:3,life:.27});sound.playV3Impact?.("rock",true);this.lastHitstopMs=35;this.hitstopTimer=.035;this.v3Events.push(def.def.id+":armor:"+chip);return;
@@ -1663,9 +1861,9 @@ export class KombatEngine3D {
       if(guardedDamage>0)this._damage(def,guardedDamage,1);
       this.v3Events.push("block:"+def.def.id+":"+guardedDamage);
       if(this.v3Events.length>100)this.v3Events.shift();
-      att.comboPlan=[];att.superSequence=false;
+      att.comboPlan=[];att.superSequence=false;if(current)att.moveBlocked=true;
       def.vx = att.facing * spec.knockback * 0.6;
-      def.actionState = "blockstun"; def.stunTimer = .24; def.moveKey=null;
+      def.actionState = "blockstun"; def.stunTimer = !att.authoredChain&&BASIC_FAMILY[sourceKey]?(BASIC_FAMILY[sourceKey]==="HP"?.17:BASIC_FAMILY[sourceKey]==="LP"?.10:.12):.24; def.moveKey=null;
       this._playAnim(def, "block_stun", 0.025, true);
       this.hitstopTimer = 0.045;
       this.lastHitstopMs = 45;
@@ -1683,12 +1881,20 @@ export class KombatEngine3D {
     // CLEAN HIT!
     const batchChain=Boolean(current&&KITS[att.def.id]&&(att.comboPlan?.length||(V8_BATCH2.has(att.def.id)&&att.superSequence&&spec.multi&&!att.moveHitDone)));
     if(KITS[att.def.id]){def.batchJuggleGrace=batchChain?1.05:0;def.batchJuggleOwner=batchChain?att.side:0;}
+    const independentBasic=Boolean(current&&!att.authoredChain&&BASIC_FAMILY[sourceKey]);
+    const repeat=independentBasic?Math.max(1,att.basicRepeat||1):1;
+    const basicArmor=independentBasic&&(def.basicGuardGrace||0)>0;
+    if(independentBasic&&!basicArmor){def.basicLinkCount=(def.basicLinkCount||0)+1;def.basicLinkTime=.95;}
+    else if(!independentBasic){def.basicLinkCount=0;def.basicLinkTime=0;def.basicWakeGrace=false;}
+    const breakBasic=independentBasic&&!basicArmor&&def.basicLinkCount>=4;
     const atkMult = (att.def.baseAtk || 22) / 22;
-    const dmg = Math.max(3, Math.round(spec.damage * atkMult * Math.max(.55,1-att.combo*.095) * (att.buff==="ignite"?1.13:1)));
+    const scaling=independentBasic?repeatValue(REPEAT_DAMAGE,repeat):Math.max(.55,1-att.combo*.095);
+    const dmg = Math.max(independentBasic?1:3, Math.round(spec.damage * atkMult * scaling * (att.buff==="ignite"?1.13:1)));
     if(current){att.moveConfirmed=true;att.contactAt=att.moveTimer;}this.v3Events.push(att.def.id+":"+sourceKey+":hit");if(this.v3Events.length>100)this.v3Events.shift();
     this._damage(def,dmg);
     if(current)batchModule(att)?.impact?.(att,def,spec,impactPos,this);impactCombatVFX7(att,def,spec,impactPos,this);
-    att.meter = Math.min(100, att.meter + spec.meterGain);
+    const meterFactor=independentBasic?repeatValue(REPEAT_METER,repeat)*(att.basicVaried?1.20:1):spec.power&&!att.superSequence?1.30:1;
+    att.meter = Math.min(100, att.meter + Math.round(spec.meterGain*meterFactor));
     def.meter = Math.min(100, def.meter + Math.round(spec.meterGain * 0.6));
     att.combo++;
     att.comboTimer = 1.65;
@@ -1718,14 +1924,26 @@ export class KombatEngine3D {
     sound.playV3Impact?.(spec.fx||(spec.bone?.includes("Foot")||spec.bone?.includes("Shin")?"kick":"punch"),spec.damage>=13||spec.finisher);
     if(spec.finisher&&att.superSequence){this.slowMoTimer=.36;this.slowMoScale=.35;this.camZoomBoost=Math.max(this.camZoomBoost,1.45);}
     else if(spec.launchVy>6){this.camZoomBoost=Math.max(this.camZoomBoost,.35);}
+    // Basic strings have a finite defensive escape window. Damage and
+    // impact feedback remain real, but a protected opponent keeps their
+    // current guard/evade/attack rather than being forced into another stun.
+    if(basicArmor&&def.hp>0){this._emitHud();return;}
+    if(breakBasic&&def.hp>0){def.basicLinkCount=0;def.basicLinkTime=0;if(def.grounded)def.basicGuardGrace=.50;else def.basicWakeGrace=true;}
+    // A repeated low sweep/launcher must not evade the basic-string escape
+    // just because its knockdown lasts longer than the link timer.
+    if(independentBasic&&(repeat>1||def.basicLinkCount>=2)&&(spec.knockdown||spec.launchVy>0||!def.grounded))def.basicWakeGrace=true;
     // No hit-driven ragdoll or bounce: all reactions use fixed bone lengths.
+    this._finishSignatureCommand(def);
     def.moveKey = null; def.moveHitDone = true; def.blocking = false;def.comboPlan=[];def.superSequence=false;
     if (def.hp <= 0) {
       this._groundKnockdown(def);
       this._triggerRoundEnd(att.side);
       return;
     }
-    if(spec.trap){
+    if(breakBasic&&def.grounded){
+      def.actionState="hitstun";def.stunTimer=.09;def.vx=att.facing*6.0;
+      this._playAnim(def,"hit_mid",.025,true);this.v3Events.push(def.def.id+":basic-break");
+    }else if(spec.trap){
       def.trapTime=spec.trapDuration||.48;def.y=Math.max(spec.trapHeight||.50,def.y);def.vx=0;def.vy=0;def.grounded=false;def.actionState="knockdown_air";def.juggleCount=(def.juggleCount||0)+1;this._playAnim(def,"hit_mid",.028,true);
     }else if(spec.launchVy>0||!def.grounded||spec.knockdown&&!batchChain){
       if(def.rig.groundRest&&(spec.launchVy>0||!def.grounded)){
@@ -1735,7 +1953,7 @@ export class KombatEngine3D {
       }else this._groundKnockdown(def);
     } else {
       def.actionState = "hitstun";
-      def.stunTimer = att.comboPlan?.length ? .34 :(att.moveKey === "HP" || att.moveKey === "HK") ? .30 : .22;
+      def.stunTimer = independentBasic?(repeat>1?Math.max(.085,.14-(repeat-2)*.035):sourceKey==="HP"||sourceKey==="HK"?.20:.18):att.comboPlan?.length ? .34 :(att.moveKey === "HP" || att.moveKey === "HK") ? .30 : .22;
       def.vx = att.facing * spec.knockback*(att.comboPlan?.length ? .35 : 1);
       const hitAnim = spec.hitZone === "high" ? "hit_high" : spec.hitZone === "low" ? "hit_low" : "hit_mid";
       this._playAnim(def, hitAnim, .025, true);
@@ -1749,7 +1967,7 @@ export class KombatEngine3D {
     if(!spec.power&&key==="SPECIAL")return false;
     if(f.buff==="cloak"&&key!=="VW_CLOAK"){f.buff=null;f.buffTimer=0;}
     this._facePair();f.blocking=false;f.crouching=false;f.actionState="attack";f.moveKey=key;f.moveTimer=0;
-    f.moveHitDone=false;f.moveConfirmed=false;f.multiHits=0;f.nextMultiAt=0;f.powerFired=false;f.lastStrike=null;f.lungeLaunched=false;f.trailFrom=null;
+    f.authoredChain=chain;f.moveBlocked=false;f.moveHitDone=false;f.moveConfirmed=false;f.multiHits=0;f.nextMultiAt=0;f.powerFired=false;f.lastStrike=null;f.lungeLaunched=false;f.trailFrom=null;
     const opp=f===this.p1?this.p2:this.p1;
     if(f.grounded)f.vx=spec.backstep?-f.facing*spec.backstep:0;
     if(chain&&(!spec.field||batchModule(f)&&spec.range<3.2)&&!spec.projectile&&!spec.buff&&!spec.zip&&f.grounded){

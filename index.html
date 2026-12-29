@@ -9,7 +9,7 @@
   <link rel="preload" as="image" href="assets/characters/portrait_ironwolf.webp" />
   <link rel="preload" as="image" href="assets/characters/portrait_prism_veil.webp" />
   <link rel="preload" as="image" href="assets/characters/portrait_pyronova.webp" />
-  <link rel="stylesheet" href="styles/kombat.css?v=combat-v71-20261228" />
+  <link rel="stylesheet" href="styles/kombat.css?v=combat-v8.1" />
 </head>
 <body>
   <div id="game-shell">
@@ -69,12 +69,7 @@
           <div class="approved-roster-label">ALL 12 APPROVED FIGHTERS</div>
           <h2 id="select-step-title">STEP 1: PICK YOUR FIGHTER</h2>
         </div>
-        <div class="select-diff-wrap" id="difficulty-toggle" role="group" aria-label="CPU Difficulty">
-          <span class="diff-label">AI:</span>
-          <button type="button" class="diff-btn" data-diff="easy">EASY</button>
-          <button type="button" class="diff-btn active" data-diff="normal">NORMAL</button>
-          <button type="button" class="diff-btn" data-diff="hard">HARD</button>
-        </div>
+        <div class="select-keyboard-guide" aria-label="Keyboard controls"><strong>KEYBOARD:</strong> WASD / arrows · I/O punch · Q/E kick · 1–6 powers/combos · Shift guard · Space super</div>
         <div class="select-stage-wrap">
           <label for="stage-picker">ARENA:</label>
           <select id="stage-picker"></select>
@@ -112,6 +107,12 @@
       </div>
 
       <div id="faction-tabs" class="faction-tabs"></div>
+      <div class="select-diff-wrap" id="difficulty-toggle" role="group" aria-label="CPU Difficulty">
+        <span class="diff-label">DIFFICULTY</span>
+        <button type="button" class="diff-btn" data-diff="easy">EASY</button>
+        <button type="button" class="diff-btn active" data-diff="normal">NORMAL</button>
+        <button type="button" class="diff-btn" data-diff="hard">HARD</button>
+      </div>
       <div id="roster-grid" class="roster-grid"></div>
     </section>
 
@@ -320,6 +321,6 @@
     </section>
   </div>
 
-  <script type="module" src="src/app.js?v=combat-v8-20261228"></script>
+  <script type="module" src="src/app.js?v=combat-v8.1"></script>
 </body>
 </html>

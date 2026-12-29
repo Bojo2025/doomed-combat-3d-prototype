@@ -1,4 +1,4 @@
-# Doomed Combat 3D — Combat V7 • Twelve-fighter public playtest
+# Doomed Combat 3D — Combat V8.1 • Twelve-fighter public playtest
 
 Bojo Solutions (Mauritius). Twelve-fighter browser prototype: Ironwolf, Vanish Woman, Pyronova, Web Slinger, White Pool, Mr F, The Substance, Vanguard Prime, Skywarden, Volt-King, Hex Sovereign, and Micro-Strike. Use Training or Versus AI. Not the final game.
 
@@ -23,7 +23,7 @@ This build is separate from the original game and remains a work in progress.
 - Skywarden: Jet Flight, Mach Dive, Wing Shield, Sonic Disc; Aerial Rush, Twin Wing Blitz; Stratosphere Strike.
 - Volt-King: Storm Cleave, Lightning Bolt, Thunderclap, Storm Flight; Tempest Rush, Thunder Reaver; Crown of the Storm.
 
-The six models have individual 19-joint rigs, original signature effects and character voices. The earlier four fighters remain available. Batch 2 is a separate future integration.
+The six models have individual 19-joint rigs, original signature effects and character voices. All twelve approved fighters are available, including Batch 2.
 
 ## V7 combat polish & Batch 2
 - Hex Sovereign: Rune Volley, Mirror Shift, Chrono Snare, Illusion Dagger; Emerald Weave, Phantom Ambush; Timeline Unravel.
@@ -31,3 +31,12 @@ The six models have individual 19-joint rigs, original signature effects and cha
 - Front-facing guard and recoil retargeting, grounded strides, corrected Mr F ankle cuffs, floor-safe Volt-King cape.
 - Standard arcade AI responds to observed animation, mixes basics and special actions, and retains distinct Easy/Hard settings.
 - Rim-lit shield domes, pre-contact telegraphs, energy ribbons, branching lightning, live 3D comic impact words and cinematic super camera.
+
+
+## V8.1 combat balance
+
+- One queued attack for keyboard, desktop move buttons and mobile touch controls. Standalone repeated attacks cannot cancel early into themselves; authored signature combo chains remain intact.
+- Clean, blocked and missed heavy punches have separate recovery; repeated basics reduce damage, stagger and meter reward. Repeated powers and combo commands have progressive cooldowns. After a capped basic string or repeated knockdown, the defending fighter has a brief escape window.
+- Normal opponents react to observable attack starts, not queued input. Repeated attacks invite delayed guard/dodge and a committed riposte; diverse fighting invites more active but recovery-bound counterplay. Easy and Hard remain distinct.
+- Hex Sovereign's heavy strike includes a grounded step for contact at ordinary close range. AI refrains from attacks during the initial round grace.
+- Existing fighter models, animations, audio, effects and mobile UI are unchanged.

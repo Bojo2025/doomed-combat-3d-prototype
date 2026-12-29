@@ -6,7 +6,7 @@ import { HEROES, FACTIONS, PROTOTYPE_FALLBACK, ALL_FIGHTERS, FIGHTER_BY_ID, getS
 import { STAGES, STAGE_BY_ID } from "./stages.js";
 import {KITS,FIGHTER_IDS} from "./combat_kits.js?v=combat-v8-20261228";
 import {icon,CONTROL_DESCS} from "./combat_icons.js";
-import { KombatEngine } from "./engine3d.js?v=combat-v8-20261228";
+import { KombatEngine } from "./engine3d.js?v=combat-v8.1";
 import { sound } from "./audio.js?v=combat-v8-20261228";
 
 sound.installUnlockListeners();
