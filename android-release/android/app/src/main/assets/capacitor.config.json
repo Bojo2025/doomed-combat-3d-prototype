@@ -1,0 +1,13 @@
+{
+	"appId": "com.bojosolutions.doomedcombat3d",
+	"appName": "Doomed Combat 3D",
+	"webDir": "www",
+	"android": {
+		"backgroundColor": "#06080f"
+	},
+	"plugins": {
+		"SplashScreen": {
+			"launchShowDuration": 0
+		}
+	}
+}

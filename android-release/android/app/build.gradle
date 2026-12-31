@@ -1,0 +1,45 @@
+apply plugin: 'com.android.application'
+android {
+ namespace 'com.bojosolutions.doomedcombat3d'
+ compileSdk rootProject.ext.compileSdkVersion
+ defaultConfig {
+  applicationId 'com.bojosolutions.doomedcombat3d'
+  minSdk rootProject.ext.minSdkVersion
+  targetSdk rootProject.ext.targetSdkVersion
+  versionCode 14
+  versionName '1.0.0'
+  manifestPlaceholders = [admobAppId: 'ca-app-pub-3635078997966836~1366348987']
+ }
+ buildFeatures { buildConfig true }
+ buildTypes {
+  debug {
+   manifestPlaceholders = [admobAppId: 'ca-app-pub-3940256099942544~3347511713']
+   buildConfigField 'String', 'BANNER_ID', '"ca-app-pub-3940256099942544/6300978111"'
+   buildConfigField 'String', 'INTERSTITIAL_ID', '"ca-app-pub-3940256099942544/1033173712"'
+   buildConfigField 'String', 'REWARDED_ID', '"ca-app-pub-3940256099942544/5224354917"'
+  }
+  release {
+   minifyEnabled false
+   buildConfigField 'String', 'BANNER_ID', '"ca-app-pub-3635078997966836/7740185645"'
+   buildConfigField 'String', 'INTERSTITIAL_ID', '"ca-app-pub-3635078997966836/1540986680"'
+   buildConfigField 'String', 'REWARDED_ID', '"ca-app-pub-3635078997966836/3034653879"'
+   proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+  }
+ }
+ compileOptions {
+  sourceCompatibility JavaVersion.VERSION_21
+  targetCompatibility JavaVersion.VERSION_21
+ }
+}
+repositories { flatDir{dirs '../capacitor-cordova-android-plugins/src/main/libs','libs'} }
+dependencies {
+ implementation project(':capacitor-android')
+ implementation project(':capacitor-cordova-android-plugins')
+ implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+ implementation "androidx.core:core:$androidxCoreVersion"
+ implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+
+ implementation 'com.google.android.gms:play-services-ads:25.6.0'
+ implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
+}
+apply from: 'capacitor.build.gradle'
