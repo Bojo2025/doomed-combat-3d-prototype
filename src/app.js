@@ -2,13 +2,13 @@
 // DOOMED COMBAT v0.6 — UI Controller, Character Select, 8-Way Multi-Touch & Keyboard
 // ============================================================================
 
-import { HEROES, FACTIONS, PROTOTYPE_FALLBACK, ALL_FIGHTERS, FIGHTER_BY_ID, getSpecialForFighter, getFighterProfile } from "./fighters.js?v=combat-v10";
-import { STAGES, STAGE_BY_ID } from "./stages.js?v=combat-v10";
-import {KITS,FIGHTER_IDS} from "./combat_kits.js?v=combat-v10";
-import {icon,CONTROL_DESCS} from "./combat_icons.js?v=combat-v10";
-import { KombatEngine } from "./engine3d.js?v=combat-v10";
-import { sound } from "./audio.js?v=combat-v10";
-import {createProgression,BOSS_ID,COIN_PRICES,showRewardedAd} from "./progression.js?v=combat-v10";
+import { HEROES, FACTIONS, PROTOTYPE_FALLBACK, ALL_FIGHTERS, FIGHTER_BY_ID, getSpecialForFighter, getFighterProfile } from "./fighters.js?v=combat-v10-r1";
+import { STAGES, STAGE_BY_ID } from "./stages.js?v=combat-v10-r1";
+import {KITS,FIGHTER_IDS} from "./combat_kits.js?v=combat-v10-r1";
+import {icon,CONTROL_DESCS} from "./combat_icons.js?v=combat-v10-r1";
+import { KombatEngine } from "./engine3d.js?v=combat-v10-r1";
+import { sound } from "./audio.js?v=combat-v10-r1";
+import {createProgression,BOSS_ID,COIN_PRICES,showRewardedAd} from "./progression.js?v=combat-v10-r1";
 let progressStorage=null;try{progressStorage=window.localStorage;}catch(_){}
 const progression=createProgression(progressStorage);
 const $=id=>document.getElementById(id);

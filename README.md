@@ -1,8 +1,8 @@
 # Doomed Combat 3D — Combat V10
-Bojo Solutions, Mauritius. The original V9 roster of 30 playable 3D fighters, with an original cybernetic final boss, DoomZilla, and new local fighter progression. The original 2D project and Battle Royale India remain separate.
+Bojo Solutions, Mauritius. The original V9 roster of 30 playable 3D fighters, with an original cybernetic final boss, DoomZilla, and new local fighter progression. DoomZilla’s compact mechanical crest and enhanced 2.64-unit standing height make him the tallest base-form fighter. The original 2D project and Battle Royale India remain separate.
 
 ## Play
-[Play Combat V10](https://bojo2025.github.io/doomed-combat-3d-prototype/?v=combat-v10) in a desktop or landscape mobile browser. Android test APK uses the existing native wrapper and starts title music automatically on launch while QA can remain silent. New fighter dialogue uses device speech synthesis when supported; existing audio/music and combat kits are preserved.
+[Play Combat V10](https://bojo2025.github.io/doomed-combat-3d-prototype/?v=combat-v10-r1) in a desktop or landscape mobile browser. Android test APK uses the existing native wrapper and starts title music automatically on launch while QA can remain silent. New fighter dialogue uses device speech synthesis when supported; existing audio/music and combat kits are preserved.
 
 ## Progression
 - Start with Web Slinger, Ironwolf, Vanguard Prime, White Pool, Volt-King, Pyronova, Vanish Woman, Master of Rings, Hex Sovereign and Micro-Strike.

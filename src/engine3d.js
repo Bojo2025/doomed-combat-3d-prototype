@@ -4,17 +4,17 @@
 // THREE.AnimationMixer Cross-Fade State Machine, Hitstop, Bone-Attached Particles
 // ============================================================================
 import * as THREE from "../vendor/three.module.min.js";
-import {updateCombatVFX7,impactCombatVFX7,disposeCombatVFX7} from "./combat_vfx7.js?v=combat-v10";
-import {cinema,impactJuice,tickJuice,clearJuice} from "./combat_juice7.js?v=combat-v10";
+import {updateCombatVFX7,impactCombatVFX7,disposeCombatVFX7} from "./combat_vfx7.js?v=combat-v10-r1";
+import {cinema,impactJuice,tickJuice,clearJuice} from "./combat_juice7.js?v=combat-v10-r1";
 import { RoomEnvironment } from "../vendor/RoomEnvironment.js";
-import { buildFighterRig3D, getFighterWeightProfile, preloadFighterModels, hasGlbModel } from "./rig3d.js?v=combat-v10";
-import { ANIMATION_CLIPS, LOOPING_STATES, buildClipsForRig } from "./animations3d.js?v=combat-v10";
-import { sound } from "./audio.js?v=combat-v10";
-import {applyMocapClips,plantFeet,protectBatch2SpecialGuard} from "./realism_motion.js?v=combat-v10";
-import {KITS,makePowerSpecs,addPowerClips,initV3Fighter,updateV3Visual} from "./combat_kits.js?v=combat-v10";
-import {batchModule,V8_BATCH2} from "./batch1_combat.js?v=combat-v10";
-import {isBatchProjectile,spawnBatchProjectile,updateBatchProjectile} from "./batch1_projectiles.js?v=combat-v10";
-import {prepareRealism,dressArena} from "./realism_arena.js?v=combat-v10";
+import { buildFighterRig3D, getFighterWeightProfile, preloadFighterModels, hasGlbModel } from "./rig3d.js?v=combat-v10-r1";
+import { ANIMATION_CLIPS, LOOPING_STATES, buildClipsForRig } from "./animations3d.js?v=combat-v10-r1";
+import { sound } from "./audio.js?v=combat-v10-r1";
+import {applyMocapClips,plantFeet,protectBatch2SpecialGuard} from "./realism_motion.js?v=combat-v10-r1";
+import {KITS,makePowerSpecs,addPowerClips,initV3Fighter,updateV3Visual} from "./combat_kits.js?v=combat-v10-r1";
+import {batchModule,V8_BATCH2} from "./batch1_combat.js?v=combat-v10-r1";
+import {isBatchProjectile,spawnBatchProjectile,updateBatchProjectile} from "./batch1_projectiles.js?v=combat-v10-r1";
+import {prepareRealism,dressArena} from "./realism_arena.js?v=combat-v10-r1";
 
 const ARENA_MIN_X = -6.8;
 const ARENA_MAX_X = 6.8;
@@ -542,7 +542,7 @@ export class KombatEngine3D {
       sctx.fillRect(0, 0, 128, 128);
       this._contactShadowTex = new THREE.CanvasTexture(sc);
     }
-    const csRad = rig.weightProfile.weightClass === "HEAVY" ? 1.45 : 1.05;
+    const csRad = (rig.weightProfile.weightClass === "HEAVY" ? 1.45 : 1.05)*(rig.visualScale||1);
     const csMat = new THREE.MeshBasicMaterial({
       map: this._contactShadowTex, transparent: true, opacity: 0.88, depthWrite: false,
     });
@@ -2163,6 +2163,10 @@ export class KombatEngine3D {
       }
     }
 
+    // Taller boss gets modest composition room without changing any normal
+    // matchup or the V7.1 touch HUD. Retain cinematic super/KO framing.
+    const bossExtra=Math.max(this.p1.rig.visualScale||1,this.p2.rig.visualScale||1)-1;
+    if(bossExtra>0){midY+=bossExtra*.76;desiredZ=Math.min(12.1,desiredZ+bossExtra*2.2);}
     this.camZoomBoost = Math.max(0, this.camZoomBoost - dt * 1.6);
     this.camShake = Math.max(0, this.camShake - dt * 1.8);
 

@@ -125,10 +125,10 @@ export function updateDoomzillaFx(s,f,parent,t,dt,spec){
  parent.worldToLocal(s.left);parent.worldToLocal(s.right);
  for(let i=0;i<s.layers.length;i++){
   const u=s.layers[i].material.uniforms;
-  u.port.value.copy(s.left);u.starboard.value.copy(s.right);u.time.value=t;u.charge.value=s.charge;u.ground.value=.045-f.y;u.down.value=s.down;
+  u.port.value.copy(s.left);u.starboard.value.copy(s.right);u.time.value=t;u.charge.value=s.charge;u.ground.value=(.045-f.y)/(f.rig.visualScale||1);u.down.value=s.down;
   u.opacity.value=(i===0?.96:i===1?.60:.37)*(1-.5*s.down);
  }
- for(const {m,em} of s.eyes){m.emissiveIntensity=Math.max(1.1,em||1)*(.93+.20*Math.sin(t*8.4)+s.charge*.65);}
+ for(const {m,em} of s.eyes){m.emissive.setHex(0xff0827);m.color.setHex(0xff1835);m.emissiveIntensity=Math.min(2.7,Math.max(1.3,em||1))*(.93+.20*Math.sin(t*8.4)+s.charge*.45);}
  s.idx=0;handArcs(s,f,"Left",t);handArcs(s,f,"Right",t);
  for(const pool of [s.aura,s.core]){pool.count=s.idx;pool.instanceMatrix.needsUpdate=true;pool.visible=s.idx>0;}
  s.aura.material.opacity=.47+.33*s.charge;s.core.material.opacity=.66+.28*s.charge;

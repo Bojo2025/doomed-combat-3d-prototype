@@ -52,7 +52,7 @@ export function updateCombatVFX7(f,opp,dt,e,spec){
  if(f.shieldFx)f.shieldFx.visible=false;
  const shield=f.buffTimer>0&&['barrier','wingshield','heatshield','deflect','granite','rebound'].includes(f.buff)||active&&!!spec.buff&&['barrier','wingshield','heatshield','deflect'].includes(spec.buff);
  if(shield){
-  s.shell.visible=true;s.shell.position.set(f.x,f.y+.94,0);s.shell.scale.set(.90,1.16,.68);
+  s.shell.visible=true;const size=f.rig.visualScale||1;s.shell.position.set(f.x,f.y+.94*size,0);s.shell.scale.set(.90*size,1.16*size,.68*size);
   s.shell.material.uniforms.c.value.setHex(f.def.id==="lord_doom"?0xff2039:f.buff==='heatshield'?0xff7020:0x72daff);s.shell.material.uniforms.alpha.value=.82;s.shell.material.uniforms.t.value=s.time;
  }
  const rune=active&&!!(spec.field||spec.finisher)&&!spec.buff&&(/SLAM|CROWN|FAULT|CRATER|SKYFALL|NOVA|BURST|TRAP|CLAP|WAVE/.test(key));

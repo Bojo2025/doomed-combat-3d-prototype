@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { MOCAP } from './mocap_data.js?v=combat-v10';
+import { MOCAP } from './mocap_data.js?v=combat-v10-r1';
 const CHILD={Spine:'Chest',Chest:'Neck',Neck:'Head',LeftShoulder:'LeftUpperArm',RightShoulder:'RightUpperArm',LeftUpperArm:'LeftLowerArm',RightUpperArm:'RightLowerArm',LeftLowerArm:'LeftHand',RightLowerArm:'RightHand',LeftUpperLeg:'LeftLowerLeg',RightUpperLeg:'RightLowerLeg',LeftLowerLeg:'LeftFoot',RightLowerLeg:'RightFoot'};
 const Q=a=>new THREE.Quaternion(...a);
 const V=a=>new THREE.Vector3(...a);

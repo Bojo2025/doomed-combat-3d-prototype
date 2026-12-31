@@ -2,7 +2,7 @@
 // All geometry is pooled per combatant; the normal engine owns damage, cooldown, meter,
 // blocking, hit-stop, AI, knockdowns and the common animation/state machine.
 import * as T from "../vendor/three.module.min.js";
-import {initDoomzillaFx,updateDoomzillaFx} from "./doomzilla_fx.js?v=combat-v10";
+import {initDoomzillaFx,updateDoomzillaFx} from "./doomzilla_fx.js?v=combat-v10-r1";
 export const kits={
  mind_sovereign:{color:"#57dfff",powers:[["MX_LANCE","Psionic Lance","projectile",2.8],["MX_FREEZE","Mind Freeze","trap",4.2],["MX_SHIELD","Neural Shield","shield",4.6],["MX_MANIP","Mental Manipulation","launch",3.8]],combos:[["Neural Barrage",["MX_LANCE","MX_FREEZE","MX_BARRAGE"]],["Psychic Overload",["MX_MANIP","MX_LANCE","MX_CRUSH"]]],super:["Mindstorm",["MX_FREEZE","MX_BARRAGE","MX_MINDSTORM"]],passive:"The neural helmet amplifies psychic fields; defensive shielding is time limited.",intro:"Every thought betrays your next move.",voice:["Psionic lance!","Mind freeze!","Neural shield!","Your mind is mine!"],finisher:"Mindstorm!"},
  crimson_hex:{color:"#ff345e",powers:[["WX_BOLTS","Hex Bolts","projectile",2.8],["WX_WARP","Reality Warp","trap",4.0],["WX_GRIP","Telekinetic Grip","launch",3.9],["WX_BARRIER","Chaos Barrier","shield",4.6]],combos:[["Scarlet Weave",["WX_BOLTS","WX_WARP","WX_WEAVE"]],["Arcane Cataclysm",["WX_GRIP","WX_WEAVE","WX_CATACLYSM"]]],super:["Chaos Annihilation",["WX_WARP","WX_GRIP","WX_CHAOS"]],passive:"Chaos magic shapes temporary traps and an absorbing scarlet barrier.",intro:"Reality is mine to shape.",voice:["Hex bolts!","Reality warp!","Rise and fall!","Chaos barrier!"],finisher:"Chaos annihilation!"},
