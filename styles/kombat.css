@@ -2172,3 +2172,126 @@ html { -webkit-text-size-adjust: 100% !important; text-size-adjust: 100% !import
   #screen-select .fighter-locked.boss-tile.selected-p2 .roster-lock-icon{top:13px}
   .prog-shop-card.locked::before{top:4px;left:4px;font-size:11px}
 }
+
+/* V10 Iron Citadel: coin-first shop and six-floor campaign. */
+.how-button{color:#ffe3a0;border:1px solid #bc904f;background:#171c28;border-radius:8px;font-weight:900;cursor:pointer;white-space:nowrap}
+#btn-title-how{position:absolute;right:clamp(8px,2vw,24px);top:clamp(8px,2vh,24px);z-index:6;padding:8px 12px;font-size:12px;min-height:38px}
+#btn-select-how{min-width:32px;min-height:30px;font-size:14px!important;padding:4px 8px!important}
+#screen-title .title-buttons .mode-bonus{display:block;color:#ffe0a1;font-size:.75em;line-height:1.15;letter-spacing:0;font-weight:700}
+#screen-title #btn-survival-v9{white-space:normal!important}
+.prog-how,.prog-confirm{width:min(500px,94vw);text-align:center}
+.prog-how ol{text-align:left;padding-left:1.6em;line-height:1.6;font-size:clamp(14px,2.2vw,18px);color:#f5f2e8}
+.prog-how li{margin:8px 0}
+.confirm-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}
+.confirm-actions button{min-height:44px;font-size:16px}
+.prog-confirm h2{font-size:clamp(19px,3vw,28px)}
+.prog-shop{width:min(1100px,95vw);max-height:94dvh;padding:12px 16px}
+.prog-shop .prog-head{position:sticky;top:-12px;z-index:6;background:linear-gradient(180deg,#202434,#141a27);border-bottom:1px solid #9a7744;padding:10px 6px}
+.prog-shop .prog-ledger .shop-balance{font-size:clamp(24px,4vw,38px);letter-spacing:.02em;color:#ffd96e;text-shadow:0 0 15px #d28e3e55}
+.prog-shop-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.prog-shop-card{position:relative;display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:6px;border:1px solid #a77a42;background:linear-gradient(#1e2b3c,#0b1220);border-radius:8px;min-width:0;overflow:hidden;text-align:center}
+.prog-shop-card.locked{background:linear-gradient(#1b2a3a,#141923);border-color:#9d7642}
+.prog-shop-card img{width:100%;height:auto;aspect-ratio:1.25;object-fit:cover;object-position:center 28%;border-radius:5px;background:#0e1927}
+.prog-shop-card.locked img,.prog-locked-art:not(.revealed){filter:none!important;opacity:1!important}
+.prog-shop-card.locked::before{top:10px;left:10px;font-size:14px}
+.prog-shop-info{min-width:0;display:flex;flex-direction:column;gap:4px;flex:1}
+.prog-shop-info h3{font-size:clamp(11px,1.5vw,17px);line-height:1.15;overflow-wrap:anywhere;margin:3px 0 0}
+.prog-shop-info p.shop-role,.shop-role{margin:0 0 4px;color:#b0c7e3;font-size:clamp(10px,1.3vw,13px);font-weight:700}
+.prog-shop-card .shop-buy,.shop-buy{color:#251603;background:linear-gradient(#ffdf7a,#e5a536);border:1px solid #ffe7a1;border-radius:6px;box-shadow:0 2px 0 #8e5a16;min-height:40px;padding:5px 7px;font-weight:900;white-space:normal}
+.prog-shop-card .shop-buy{font-size:clamp(11px,1.22vw,15px)!important;margin-top:auto}
+.prog-shop-card .shop-buy:disabled,.shop-buy:disabled{background:#414957;border-color:#576171;color:#d2dbe8;opacity:1;box-shadow:none}
+.prog-shop-card.owned .shop-buy:disabled{color:#92efb5;background:#17392b;border-color:#437d5e}
+.shop-try,.prog-shop-card .shop-try{min-height:30px;background:#192d46;border:1px solid #5d94cc;color:#bce2ff;border-radius:5px;padding:4px;font-size:11px!important;font-weight:800}
+.prog-shop-card.boss-shop{border-color:#fa514f;box-shadow:inset 0 0 14px #fc2d2d22}
+.prog-shop-card.boss-shop p:not(.shop-role){font-size:10px;margin:0}
+.prog-lock .prog-locked-art{width:clamp(100px,28dvh,184px);height:clamp(100px,28dvh,184px);object-fit:cover;display:block}
+#fighter-lock-hint:empty,#purchase-status:empty{display:none}
+#fighter-lock-role{text-transform:uppercase;letter-spacing:.08em}
+.prog-lock-actions .shop-buy{min-height:42px}
+.prog-lock-actions #btn-lock-cpu{grid-column:1/-1}
+#screen-select .fighter-locked .roster-lock-hint{font-size:clamp(9px,1vw,12px);font-weight:900;color:#ffe073;text-shadow:0 1px 3px #000}
+#screen-tower{background:radial-gradient(ellipse at 48% 20%,#482029,#150d18 49%,#06080d 90%);overflow:hidden;position:absolute;inset:0;padding:8px 12px;gap:6px}
+#screen-tower .select-header{position:relative;z-index:3;flex:0 0 auto}
+#tower-header-title{font-size:clamp(18px,3vw,36px);color:#ffc9b2;letter-spacing:.12em;text-shadow:0 0 15px #fb3b3b85}
+#screen-tower .select-mode-badge{color:#ffde81;font-size:clamp(10px,1.7vw,15px);white-space:nowrap}
+.tower-body{justify-content:center;position:relative;align-items:center;gap:clamp(14px,4vw,64px);overflow:auto;padding:5px 12px;touch-action:pan-y}
+.tower-player-card{align-self:center;width:clamp(145px,20vw,240px);flex:0 0 clamp(145px,20vw,240px);height:auto;min-height:0;padding:16px;color:#e7ecfa;gap:7px;border:1px solid #536579;background:linear-gradient(135deg,#223344d9,#090e18f2);box-shadow:0 8px 28px #0009}
+.tower-player-card img{width:clamp(84px,14dvh,126px);height:clamp(84px,14dvh,126px);border-color:#8bdcff}
+.tower-player-card strong{font-size:clamp(15px,2vw,24px);color:#fff;line-height:1.15}
+.tower-player-card span{font-size:12px;color:#b4c5db}
+.citadel-kicker{font-size:10px;letter-spacing:.18em;font-weight:900;color:#7edaff}
+.citadel-earn{font-size:12px;line-height:1.4;margin:8px 0;color:#ffe39b}
+.citadel-earn b{font-size:clamp(24px,4vw,40px);text-shadow:0 0 16px #ffd25975}
+.citadel-scene{position:relative;isolation:isolate;display:flex;justify-content:center;align-items:center;min-height:0;height:100%;width:min(500px,58vw);padding:12px 64px 8px 15px}
+.citadel-fog{position:absolute;z-index:-1;inset:-10px -55px;background:radial-gradient(ellipse at 50% 5%,#c8393455,transparent 53%),radial-gradient(ellipse at 20% 100%,#8a8d9950,transparent 63%),radial-gradient(ellipse at 80% 90%,#871a2355,transparent 52%);filter:blur(11px);animation:citadel-fog 8s ease-in-out infinite alternate;pointer-events:none}
+.citadel-lightning{position:absolute;z-index:-1;top:4%;left:-12%;width:124%;height:83%;background:#ed394f;clip-path:polygon(0 0,15% 25%,13% 26%,30% 43%,24% 43%,38% 80%,20% 42%,26% 41%,9% 24%,12% 23%,0 0,100% 4%,85% 28%,89% 27%,73% 49%,79% 48%,67% 83%,83% 45%,76% 46%,92% 26%,88% 27%,100% 4%);opacity:.32;filter:drop-shadow(0 0 12px #f75);animation:citadel-storm 5s infinite;pointer-events:none}
+.citadel-embers{position:absolute;z-index:-1;inset:0;background:radial-gradient(circle at 12% 70%,#ff7643 1px,transparent 3px),radial-gradient(circle at 82% 40%,#ffa742 1px,transparent 3px),radial-gradient(circle at 72% 90%,#e34523 1px,transparent 3px),radial-gradient(circle at 2% 20%,#dc5636 1px,transparent 3px),radial-gradient(circle at 95% 12%,#ef9756 1px,transparent 3px);background-size:117px 103px,139px 131px,173px 127px,119px 153px,113px 133px;animation:citadel-embers 7s linear infinite;pointer-events:none}
+.tower-rungs{position:relative;display:grid;grid-template-columns:1fr;grid-template-rows:repeat(6,minmax(0,1fr));gap:5px;align-content:stretch;padding:12px 10px 10px;min-width:0;max-width:380px;width:100%;height:100%;max-height:530px;background:repeating-linear-gradient(90deg,#242b35 0 5px,#0a0d13 5px 9px,#343d4c 9px 13px);border:3px solid #794348;border-top:6px solid #ad5556;border-bottom:7px solid #532a30;box-shadow:0 0 26px #a92d3d60,inset 0 0 20px #000;isolation:isolate}
+.tower-rungs::before{content:"";position:absolute;left:8%;right:8%;top:-13px;height:10px;background:#343d49;clip-path:polygon(0 100%,9% 0,91% 0,100% 100%);border-top:2px solid #ca555b}
+.tower-rung{position:relative;border:1px solid #555e6a;border-radius:2px;padding:3px 8px;gap:9px;background:linear-gradient(90deg,#232d3a,#101521 65%,#171b22);min-height:0;box-shadow:inset 0 0 8px #0009;border-left:3px solid #7f343a;border-right:3px solid #7f343a}
+.tower-rung img{width:auto;height:100%;max-height:55px;aspect-ratio:1;object-fit:cover;border:1px solid #526175;border-radius:3px}
+.tower-rung .rung-meta{flex:1}
+.tower-rung .rung-name{font-size:clamp(11px,1.6vw,16px);line-height:1.15;white-space:normal;overflow:visible;color:#c8d0df}
+.tower-rung .rung-status{font-size:clamp(9px,1.15vw,12px)}
+.citadel-floor{font-size:clamp(13px,2vw,20px);font-weight:900;color:#a6b1c1;min-width:1.2em}
+.tower-rung:not(.current):not(.cleared):not(.boss) img{filter:brightness(.63) saturate(.7)}
+.tower-rung.current{border-color:#ffce75;background:linear-gradient(90deg,#573c28,#161928 75%);box-shadow:0 0 14px #ffaa4b8c,inset 0 0 12px #d4854f66}
+.tower-rung.current .rung-name{color:#fff}
+.tower-rung.cleared{opacity:1;border-color:#3bbb7c;background:linear-gradient(90deg,#235241,#0e1921 75%);box-shadow:inset 0 0 9px #1fc77748}
+.tower-rung.boss{border-color:#ff3d47;background:linear-gradient(90deg,#662027,#1b111b 75%);box-shadow:0 0 18px #ff343b75,inset 0 0 12px #fb34394a}
+.tower-rung.boss .rung-name{color:#ffc2b8}
+.citadel-boss-tag{background:#a52a39;color:#fff4f0;border:1px solid #ff7177;padding:2px 4px;font-size:9px;font-weight:900;border-radius:3px}
+.citadel-marker{position:absolute;left:calc(100% + 19px);top:50%;width:clamp(43px,8dvh,64px);height:auto;aspect-ratio:1;transform:translateY(-50%);display:grid;place-items:center;border:2px solid #8de9ff;background:#152635;border-radius:50%;box-shadow:0 0 15px #73e9ff80;z-index:5}
+.citadel-marker::before{content:"";position:absolute;right:100%;width:16px;height:2px;background:#7de5ff}
+.citadel-marker img{width:100%;height:100%;max-height:none;border-radius:50%;border:0}
+.citadel-marker span{position:absolute;bottom:-6px;background:#09334b;color:#aef4ff;font-size:9px;font-weight:900;padding:1px 4px;border-radius:3px}
+.citadel-marker.climb{animation:citadel-climb .7s cubic-bezier(.22,.7,.28,1) both}
+@keyframes citadel-climb{from{transform:translateY(calc(-50% + var(--floor-rise,82px)))}to{transform:translateY(-50%)}}
+@keyframes citadel-fog{to{transform:translateX(14px) scale(1.06);opacity:.7}}
+@keyframes citadel-storm{0%,22%,26%,72%,76%,100%{opacity:.24}24%,74%{opacity:.85}}
+@keyframes citadel-embers{to{background-position:20px -103px,-12px -131px,9px -127px,0 -153px,12px -133px}}
+#match-end-modal.citadel-victory .modal-card{border-color:#ffe39c;box-shadow:0 0 50px #f7a4408c;animation:citadel-victory .85s ease-out}
+@keyframes citadel-victory{0%{transform:scale(.92);filter:brightness(1.75)}100%{transform:scale(1);filter:brightness(1)}}
+@media(max-width:900px){.prog-shop-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.prog-shop-card img{aspect-ratio:1.3}}
+@media(max-height:470px) and (orientation:landscape){
+ #btn-title-how{top:5px;right:6px;padding:5px 7px;font-size:10px;min-height:30px}
+ #btn-select-how{min-height:24px;min-width:25px;font-size:12px!important;padding:3px!important}
+ #screen-title .title-buttons .mode-bonus{font-size:9px;line-height:1.05}
+ .prog-shop{padding:8px;max-height:96dvh}
+ .prog-shop .prog-head{top:-8px;padding:5px 4px;gap:5px}
+ .prog-shop .prog-ledger .shop-balance{font-size:25px}
+ .prog-shop-grid{gap:6px;grid-template-columns:repeat(4,minmax(0,1fr))}
+ .prog-shop-card{padding:5px;gap:3px}
+ .prog-shop-card img{height:110px;width:100%;aspect-ratio:auto;object-fit:cover;object-position:50% 30%}
+ .prog-shop-info h3{font-size:13px}
+ .prog-shop-info .shop-role{font-size:11px}
+ .prog-shop-card .shop-buy{min-height:36px;font-size:12px!important}
+ .prog-shop-card .shop-try{min-height:30px;font-size:11px!important}
+ .prog-lock .prog-locked-art{width:105px;height:105px}
+ .prog-lock-actions .shop-buy,.prog-lock-actions .shop-try{min-height:36px;font-size:12px!important}
+ #screen-tower{padding:4px 8px;gap:2px}
+ #screen-tower .select-header{min-height:35px;padding-block:2px;gap:6px}
+ #screen-tower .tower-prog-badge{font-size:11px;white-space:nowrap}
+ #screen-tower .btn-fight{min-height:36px;min-width:105px;font-size:12px;padding:5px}
+ .tower-body{gap:20px;padding:2px 6px;align-items:center}
+ .tower-player-card{padding:9px;gap:4px;flex-basis:148px;width:148px}
+ .tower-player-card img{width:76px;height:76px}
+ .tower-player-card span{font-size:11px}
+ .citadel-earn{margin:3px 0;font-size:10px}
+ .citadel-earn b{font-size:27px}
+ .citadel-scene{width:350px;max-width:58vw;height:100%;padding:9px 52px 4px 5px}
+ .tower-rungs{padding:5px 7px;gap:3px;max-height:100%;border-width:2px;border-bottom-width:4px;border-top-width:4px;--floor-rise:47px}
+ .tower-rung{gap:6px;padding:2px 5px;min-height:0}
+ .tower-rung img{max-height:34px}
+ .citadel-floor{font-size:15px}
+ .citadel-marker{width:36px;left:calc(100% + 12px)}
+ .citadel-marker::before{width:10px}
+ .citadel-marker span{font-size:8px}
+}
+@media(max-width:550px) and (orientation:portrait){.prog-shop-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tower-body{flex-wrap:wrap;align-content:flex-start}.tower-player-card{flex:1 1 100%;width:100%}.citadel-scene{width:100%;height:440px}.citadel-marker{width:40px}}
+@media(prefers-reduced-motion:reduce){.citadel-embers,.citadel-fog,.citadel-lightning,.citadel-marker.climb,#match-end-modal.citadel-victory .modal-card{animation:none!important}}
+
+
+/* Display the whole close-up rather than cropping heads in wide shop tiles. */
+.prog-shop-card img{object-fit:contain;object-position:center;aspect-ratio:1.25}
+@media(max-height:470px) and (orientation:landscape){.prog-shop-card img{height:132px;aspect-ratio:auto}}

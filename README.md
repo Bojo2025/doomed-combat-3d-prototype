@@ -2,18 +2,18 @@
 Bojo Solutions, Mauritius. The original V9 roster of 30 playable 3D fighters, with an original cybernetic final boss, DoomZilla, and new local fighter progression. DoomZilla’s approved polished model stands approximately 3.00 world units tall (1.5× Ironwolf), with a wide continuously flowing plasma cape, heavy armoured talons and weighted stomp movement. The original 2D project and Battle Royale India remain separate.
 
 ## Play
-[Play Combat V10](https://bojo2025.github.io/doomed-combat-3d-prototype/?v=combat-v10-store) in a desktop or landscape mobile browser. Android test APK uses the existing native wrapper and starts title music automatically on launch while QA can remain silent. New fighter dialogue uses device speech synthesis when supported; existing audio/music and combat kits are preserved.
+[Play Combat V10](https://bojo2025.github.io/doomed-combat-3d-prototype/?v=combat-v10-citadel) in a desktop or landscape mobile browser. Android test APK uses the existing native wrapper and starts title music automatically on launch while QA can remain silent. New fighter dialogue uses device speech synthesis when supported; existing audio/music and combat kits are preserved.
 
 ## Progression
 - Start with Web Slinger, Ironwolf, Vanguard Prime, White Pool, Volt-King, Pyronova, Vanish Woman, Master of Rings, Hex Sovereign and Micro-Strike.
 - Earn 100 coins per win, 50 per loss, +15 per perfect round, +25 for a Super finish. Training is practice rather than a scored competitive match. Normal matches take a variable amount of time; starting prices target approximately 30–45 minutes of ordinary play, with more expensive later fighters.
-- Earn the next unowned fighter on each complete Arcade Tower clear. Survival milestones reward fighters at 5, 10, 15, 20 and 30 consecutive wins; if already owned, the next unowned Arcade fighter is awarded.
+- Buy any regular fighter with earned coins. A complete six-floor Iron Citadel clear earns +500 bonus coins. Survival earns +100/+200/+300/+400/+600 coins at 5/10/15/20/30 consecutive wins in each run. Existing unlocks are preserved.
 - Locked fighters can be opponents. DoomZilla is never purchasable/trialled and only unlocks after winning the dedicated DoomZilla Challenge.
 - Rewarded-ad actions (one-match trial and one-time double coins) require confirmed SDK completion; without an SDK adapter they grant nothing. The separate Play Billing purchase hook is reserved for a future verified entitlement and does not grant fighters in the web release.
 - Progress is saved in browser/device localStorage. A fresh device/browser starts independently. Dev-only controls are gated behind an explicit test query.
 
-### Arcade order and coin shop
-| Order | Fighter | Coins |
+### Coin shop (prices unchanged)
+| Price rank | Fighter | Coins |
 |---:|---|---:|
 |1|Mr F|800|
 |2|The Substance|825|
@@ -35,7 +35,7 @@ Bojo Solutions, Mauritius. The original V9 roster of 30 playable 3D fighters, wi
 |18|Mind X|1450|
 |19|Witch X|1600|
 
-Survival awards: 5 Skywarden; 10 Pink Cat; 15 Jumper; 20 Mind X; 30 Witch X. DoomZilla is the dedicated challenge reward.
+DoomZilla is the dedicated challenge reward, not a coin purchase.
 
 ## Launch presentation
 - Eighteen current 3D fighters have chest-up portraits, matching the established framing. Locks retain recognisable portraits. Landscape touch attacks use 56 px or larger targets, with readable title controls.

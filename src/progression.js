@@ -2,13 +2,14 @@
 export const PROGRESSION_KEY="doomed_combat_v10_progression_v1";
 export const BOSS_ID="lord_doom";
 export const STARTER_IDS=Object.freeze(["web_slinger","ironwolf","vanguard_prime","red_mercenary","volt_king","pyronova","prism_veil","solar_striker","hex_sovereign","micro_strike"]);
-export const ARCADE_ORDER=Object.freeze(["apex_vector","cragtitan","skywarden","nightviper","iron_phantom","red_titan","phase_wraith","sol_apex","onyx_fang","crag_warden","abyssal_king","optic_blaze","cobalt_brute","mirage_shift","void_jumper","ace_spark","flux_lord","mind_sovereign","crimson_hex"]);
+export const SHOP_IDS=Object.freeze(["apex_vector","cragtitan","skywarden","nightviper","iron_phantom","red_titan","phase_wraith","sol_apex","onyx_fang","crag_warden","abyssal_king","optic_blaze","cobalt_brute","mirage_shift","void_jumper","ace_spark","flux_lord","mind_sovereign","crimson_hex"]);
 const priceList=[800,825,850,875,900,925,950,975,1000,1025,1050,1075,1100,1150,1200,1250,1350,1450,1600];
-export const COIN_PRICES=Object.freeze(Object.fromEntries(ARCADE_ORDER.map((id,i)=>[id,priceList[i]])));
-export const SURVIVAL_AWARDS=Object.freeze({5:"skywarden",10:"onyx_fang",15:"void_jumper",20:"mind_sovereign",30:"crimson_hex"});
+export const COIN_PRICES=Object.freeze(Object.fromEntries(SHOP_IDS.map((id,i)=>[id,priceList[i]])));
+export const ARCADE_BONUS=500;
+export const SURVIVAL_BONUSES=Object.freeze({5:100,10:200,15:300,20:400,30:600});
 export const COIN_REWARDS=Object.freeze({win:100,loss:50,perfect:15,super:25});
-export const ALL_IDS=Object.freeze([...STARTER_IDS,...ARCADE_ORDER,BOSS_ID]);
-const all=new Set(ALL_IDS), purchasable=new Set(ARCADE_ORDER), milestones=Object.keys(SURVIVAL_AWARDS).map(Number);
+export const ALL_IDS=Object.freeze([...STARTER_IDS,...SHOP_IDS,BOSS_ID]);
+const all=new Set(ALL_IDS), purchasable=new Set(SHOP_IDS), milestones=Object.keys(SURVIVAL_BONUSES).map(Number);
 const limit=(x,max=99999999)=>Number.isFinite(Number(x))?Math.max(0,Math.min(max,Math.floor(Number(x)))):0;
 const clone=x=>JSON.parse(JSON.stringify(x));
 function fresh(){return {version:1,coins:0,unlocked:[...STARTER_IDS],milestones:[],arcadeClears:0,trial:null,receipts:[]};}
@@ -20,7 +21,7 @@ function safe(raw){
  v.arcadeClears=limit(raw.arcadeClears);
  if(purchasable.has(raw.trial)&&!v.unlocked.includes(raw.trial))v.trial=raw.trial;
  if(Array.isArray(raw.receipts)){
-  const seen=new Set();v.receipts=raw.receipts.filter(r=>r&&typeof r.id==="string"&&r.id.length<=120&&!seen.has(r.id)&&(seen.add(r.id),true)).slice(-64).map(r=>({id:r.id,amount:limit(r.amount,155),doubled:r.doubled===true}));
+  const seen=new Set();v.receipts=raw.receipts.filter(r=>r&&typeof r.id==="string"&&r.id.length<=120&&!seen.has(r.id)&&(seen.add(r.id),true)).slice(-64).map(r=>({id:r.id,amount:limit(r.amount,755),doubled:r.doubled===true}));
  }
  return v;
 }
@@ -30,18 +31,14 @@ export function createProgression(storage){
  const save=()=>{try{storage?.setItem(PROGRESSION_KEY,JSON.stringify(p));}catch(_){}};
  const unlocked=id=>p.unlocked.includes(id);
  const unlock=(id,list)=>{if(!all.has(id)||unlocked(id))return false;p.unlocked.push(id);if(p.trial===id)p.trial=null;list?.push(id);return true;};
- const nextArcade=()=>ARCADE_ORDER.find(id=>!unlocked(id));
  const canTrial=(id,mode)=>p.trial===id&&purchasable.has(id)&&!unlocked(id)&&["versus","training","quick"].includes(mode);
  return {
   snapshot:()=>clone(p), isUnlocked:unlocked,
   available:(id,mode)=>unlocked(id)||canTrial(id,mode), canTrial,
-  nextArcade,
   hint(id){
    if(unlocked(id))return {short:"UNLOCKED",full:"Already unlocked."};
-   if(id===BOSS_ID)return {short:"BEAT CHALLENGE",full:"Defeat DoomZilla in the DoomZilla Challenge. Cannot be purchased or trialled."};
-   const pos=ARCADE_ORDER.filter(x=>!unlocked(x)).indexOf(id);
-   const surv=milestones.find(x=>SURVIVAL_AWARDS[x]===id&&!p.milestones.includes(x));
-   return {short:surv?"SURVIVE "+surv:pos===0?"CLEAR TOWER":"TOWER "+(pos+1),full:"Clear "+(pos+1)+" Arcade Tower "+(pos===0?"run":"runs")+" in the current unlock order"+(surv?" or reach "+surv+" consecutive Survival wins":"")+". Alternatively spend "+COIN_PRICES[id]+" coins.",price:COIN_PRICES[id]};
+   if(id===BOSS_ID)return {short:"BEAT CHALLENGE",full:"Beat the DoomZilla Challenge to unlock."};
+   return {short:"◆"+COIN_PRICES[id],full:"Buy for ◆"+COIN_PRICES[id],price:COIN_PRICES[id]};
   },
   buy(id){
    if(!purchasable.has(id))return {ok:false,reason:"DoomZilla is challenge-only."};
@@ -63,17 +60,17 @@ export function createProgression(storage){
    const won=res?.winnerSide===1;
    const perfect=limit(res?.perfectRounds,2);
    const superFinish=won&&res?.superFinish===true;
-   const amount=(won?COIN_REWARDS.win:COIN_REWARDS.loss)+perfect*COIN_REWARDS.perfect+(superFinish?COIN_REWARDS.super:0);
+   const baseAmount=(won?COIN_REWARDS.win:COIN_REWARDS.loss)+perfect*COIN_REWARDS.perfect+(superFinish?COIN_REWARDS.super:0);
+   // Bonuses are earned on each completed climb or exact streak milestone, not
+   // permanent fighter grants. The match receipt prevents duplicate awards.
+   const bonus=won?(mode==="ladder"&&ladderCleared?ARCADE_BONUS:mode==="survival"?SURVIVAL_BONUSES[survivalStreak]||0:0):0;
+   const amount=baseAmount+bonus;
    const freshUnlocks=[];p.coins=limit(p.coins+amount);
    p.receipts.push({id,amount,doubled:false});p.receipts=p.receipts.slice(-64);
-   if(won&&mode==="ladder"&&ladderCleared){p.arcadeClears++;unlock(nextArcade(),freshUnlocks);}
-   if(won&&mode==="survival"){
-    for(const n of milestones.filter(n=>n<=survivalStreak&&!p.milestones.includes(n))){
-     p.milestones.push(n);const preferred=SURVIVAL_AWARDS[n];unlock(unlocked(preferred)?nextArcade():preferred,freshUnlocks);
-    }
-   }
+   if(won&&mode==="ladder"&&ladderCleared)p.arcadeClears++;
+   if(won&&mode==="survival"&&bonus&&!p.milestones.includes(survivalStreak))p.milestones.push(survivalStreak);
    if(won&&mode==="boss"&&res?.wasBoss===true)unlock(BOSS_ID,freshUnlocks);
-   save();return {ok:true,id,amount,perfect,superFinish,unlocked:freshUnlocks,coins:p.coins};
+   save();return {ok:true,id,amount,baseAmount,bonus,perfect,superFinish,unlocked:freshUnlocks,coins:p.coins};
   },
   doubleCoins(id){
    const r=p.receipts.find(x=>x.id===id);if(!r||r.doubled)return {ok:false,reason:"Reward already claimed or unavailable."};

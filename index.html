@@ -9,7 +9,7 @@
   <link rel="preload" as="image" href="assets/characters/portrait_ironwolf.webp?v=combat-v10-store" />
   <link rel="preload" as="image" href="assets/characters/portrait_prism_veil.webp?v=combat-v10-store" />
   <link rel="preload" as="image" href="assets/characters/portrait_pyronova.webp?v=combat-v10-store" />
-  <link rel="stylesheet" href="styles/kombat.css?v=combat-v10-store" />
+  <link rel="stylesheet" href="styles/kombat.css?v=combat-v10-citadel" />
 </head>
 <body>
   <div id="game-shell">
@@ -26,8 +26,9 @@
           <img src="assets/characters/faceoff_vanish_woman.png?v=combat-v10-store" alt="" class="faceoff-sprite doom-sprite" />
         </div>
       </div>
+      <button id="btn-title-how" class="how-button" aria-label="How it works">? HOW IT WORKS</button>
       <div class="title-content v110-home">
-        <div class="studio-badge">BOJO SOLUTIONS • COMBAT V10 • 30-FIGHTER ROSTER</div>
+        <div class="studio-badge">BOJO SOLUTIONS • COMBAT V10 • IRON CITADEL • 30 FIGHTERS</div>
         <h1 class="game-logo">
           <span class="logo-doomed">DOOMED</span>
           <span class="logo-kombat">COMBAT 3D</span>
@@ -36,10 +37,10 @@
           <button id="btn-realism-pilot" class="btn-3d btn-primary">CHOOSE FIGHTER • TRAINING</button>
           <button id="btn-realism-swap" class="btn-3d btn-training">CHOOSE FIGHTER • VERSUS AI</button>
           <button id="btn-realism-versus" class="btn-3d btn-secondary">QUICK MATCH</button>
-          <button id="btn-arcade-v9" class="btn-3d btn-secondary">ARCADE TOWER</button>
-          <button id="btn-survival-v9" class="btn-3d btn-secondary">SURVIVAL</button>
+          <button id="btn-arcade-v9" class="btn-3d btn-secondary">ARCADE TOWER <small class="mode-bonus">CLEAR FOR +500 ◆</small></button>
+          <button id="btn-survival-v9" class="btn-3d btn-secondary">SURVIVAL <small class="mode-bonus">5/10/15/20/30 WINS · +100/200/300/400/600 ◆</small></button>
           <button id="btn-boss-v9" class="btn-3d btn-secondary">DoomZilla Challenge</button>
-          <button id="btn-title-shop" class="btn-3d btn-boss">UNLOCK SHOP <span class="coin-inline">◆ <span data-prog-coins>0</span></span></button>
+          <button id="btn-title-shop" class="btn-3d btn-boss">SHOP <span class="coin-inline">◆ <span data-prog-coins>0</span></span></button>
           <button id="btn-title-controls" class="btn-3d btn-secondary">CONTROLS</button>
 
 
@@ -77,6 +78,7 @@
         <div class="select-stage-wrap">
           <label for="stage-picker">ARENA:</label>
           <select id="stage-picker"></select>
+          <button id="btn-select-how" class="btn-small how-button" aria-label="How it works">?</button>
           <button id="btn-select-shop" class="btn-small prog-shop-short" aria-label="Open fighter unlock shop">◆ SHOP <span data-prog-coins>0</span></button>
         </div>
       </header>
@@ -126,15 +128,15 @@
       <header class="select-header">
         <button id="btn-tower-back" class="btn-small">← SELECT</button>
         <div class="select-title-wrap">
-          <div class="select-mode-badge">DOOMED COMBAT • 6-MATCH CAMPAIGN</div>
-          <h2 id="tower-header-title">ARCADE TOWER</h2>
+          <div class="select-mode-badge">CLEAR THE CITADEL: +500 ◆ BONUS</div>
+          <h2 id="tower-header-title">IRON CITADEL</h2>
         </div>
-        <div id="tower-progress-badge" class="tower-prog-badge">MATCH 1 / 6</div>
+        <div id="tower-progress-badge" class="tower-prog-badge">FLOOR 1 / 6</div>
         <button id="btn-tower-fight" class="btn-fight">NEXT FIGHT →</button>
       </header>
       <div class="tower-body">
         <div id="tower-player-card" class="tower-player-card"></div>
-        <div id="tower-rungs" class="tower-rungs"></div>
+        <div class="citadel-scene"><div class="citadel-fog" aria-hidden="true"></div><div class="citadel-lightning" aria-hidden="true"></div><div class="citadel-embers" aria-hidden="true"></div><div id="tower-rungs" class="tower-rungs"></div></div>
       </div>
     </section>
 
@@ -329,11 +331,11 @@
     <!-- V10 LOCAL FIGHTER PROGRESSION -->
     <dialog id="unlock-shop" class="prog-dialog prog-shop" aria-labelledby="unlock-shop-heading">
       <header class="prog-head">
-        <div><div class="prog-eyebrow">FIGHT • EARN • UNLOCK</div><h2 id="unlock-shop-heading">FIGHTER UNLOCK SHOP</h2></div>
-        <div class="prog-ledger"><span>◆ <b data-prog-coins>0</b> COINS</span><span><b data-unlocked-count>10</b>/30 UNLOCKED</span></div>
+        <div><div class="prog-eyebrow">FIGHT • EARN • UNLOCK</div><h2 id="unlock-shop-heading">FIGHTER SHOP</h2></div>
+        <div class="prog-ledger"><span class="shop-balance">◆ <b data-prog-coins>0</b></span><span><b data-unlocked-count>10</b>/30 UNLOCKED</span></div>
         <button id="btn-shop-close" class="btn-small" aria-label="Close shop">✕ CLOSE</button>
       </header>
-      <div id="shop-status" class="prog-status" role="status">Win matches, clear the Arcade Tower or reach Survival milestones. Earn more coins for perfect rounds and Super finishes.</div>
+      <div id="shop-status" class="prog-status" role="status">Earn coins in every fight. Buy any fighter you like!</div>
       <div id="shop-trial" class="prog-trial-status" role="status"></div>
       <div id="shop-grid" class="prog-shop-grid"></div>
       <div id="prog-dev-actions" class="prog-dev" hidden>
@@ -344,9 +346,17 @@
     <dialog id="fighter-lock-dialog" class="prog-dialog prog-lock" aria-labelledby="fighter-lock-name">
       <header class="prog-head"><div class="prog-eyebrow">FIGHTER LOCKED</div><button id="btn-lock-close" class="btn-small" aria-label="Close details">✕ CLOSE</button></header>
       <img id="fighter-lock-img" alt="" class="prog-locked-art" />
-      <h2 id="fighter-lock-name"></h2><p id="fighter-lock-hint"></p>
+      <h2 id="fighter-lock-name"></h2><p id="fighter-lock-role" class="shop-role"></p><p id="fighter-lock-hint"></p>
       <div id="fighter-lock-status" class="prog-status" role="status"></div>
-      <div class="prog-lock-actions"><button id="btn-lock-buy" class="btn-fight">UNLOCK</button><button id="btn-lock-trial" class="btn-secondary">WATCH AD · TRY FOR 1 MATCH</button><button id="btn-lock-shop" class="btn-small">OPEN SHOP</button></div>
+      <div class="prog-lock-actions"><button id="btn-lock-buy" class="shop-buy">BUY</button><button id="btn-lock-trial" class="shop-try">▶ TRY FREE</button><button id="btn-lock-cpu" class="btn-small" hidden>USE AS CPU</button><button id="btn-lock-shop" class="btn-small">OPEN SHOP</button></div>
+    </dialog>
+    <dialog id="purchase-confirm" class="prog-dialog prog-confirm" aria-labelledby="purchase-question">
+      <h2 id="purchase-question"></h2><div class="confirm-actions"><button id="btn-buy-yes" class="shop-buy">YES</button><button id="btn-buy-no" class="btn-small">NO</button></div>
+      <p id="purchase-status" role="status"></p>
+    </dialog>
+    <dialog id="how-it-works" class="prog-dialog prog-how" aria-labelledby="how-heading">
+      <div class="prog-head"><h2 id="how-heading">HOW IT WORKS</h2><button id="btn-how-close" class="btn-small">✕ CLOSE</button></div>
+      <ol><li>Fight in any mode to earn coins.</li><li>Spend coins in the Shop to unlock fighters.</li><li>Beat the DoomZilla Challenge to unlock DoomZilla.</li></ol>
     </dialog>
     <dialog id="new-fighter-unlocked" class="prog-dialog prog-unlock" aria-labelledby="new-fighter-heading">
       <div class="prog-unlock-ray" aria-hidden="true"></div>
@@ -359,6 +369,6 @@
     </dialog>
   </div>
 
-  <script type="module" src="src/app.js?v=combat-v10-store"></script>
+  <script type="module" src="src/app.js?v=combat-v10-citadel"></script>
 </body>
 </html>
