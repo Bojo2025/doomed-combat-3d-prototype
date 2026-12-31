@@ -1,5 +1,6 @@
+import {V9_FIGHTERS} from "./roster_v9.js";
 // Ten approved fighters: existing four plus six Batch 1 combat integrations.
-export const FACTIONS=[{id:"ALL",label:"ALL 10"}];
+export const FACTIONS=[{id:"ALL",label:"ALL 30"}];
 export const HEROES=[
   {
     "id": "web_slinger",
@@ -154,6 +155,8 @@ export const HEROES=[
 {"id": "volt_king", "name": "VOLT-KING", "realName": "Storm Sovereign", "role": "THUNDER WARLORD", "faction": "BATCH1", "vfxStyle": "lightning", "art": "assets/characters/portrait_volt_king.webp", "portrait": "assets/characters/portrait_volt_king.webp", "color": "#eac75f", "accent": "#83daff", "desc": "Storm-forged armor, battle-axe and crackling lightning powers.", "baseHp": 185, "baseAtk": 28, "speed": 340, "jumpPower": 780, "attackRange": 118, "scale": 1, "skill1": {"name": "Storm Cleave", "short": "POWER", "cd": 3}, "skill2": {"name": "SIGNATURE", "short": "SPECIAL", "cd": 4}, "ult": {"name": "Crown of the Storm", "desc": "Unleash the fighter’s signature ultimate."}, "synergyName": "Crown of the Storm"},
 {"id": "hex_sovereign", "name": "HEX SOVEREIGN", "realName": "Weave Trickster", "role": "CHRONO SORCERER", "faction": "BATCH2", "vfxStyle": "hex", "color": "#00ff88", "accent": "#c8ff3d", "desc": "Emerald rune magic, mirror illusions, chrono snares and spectral daggers.", "baseHp": 150, "baseAtk": 26, "speed": 360, "jumpPower": 775, "attackRange": 124, "scale": 1.03, "skill1": {"name": "Rune Volley", "short": "RUNES", "cd": 3}, "skill2": {"name": "Mirror Shift", "short": "SHIFT", "cd": 5}, "ult": {"name": "Timeline Unravel", "desc": "Unleash the fighter’s signature ultimate."}, "synergyName": "Timeline Unravel", "art": "assets/characters/portrait_hex_sovereign.webp", "portrait": "assets/characters/portrait_hex_sovereign.webp"},
 {"id": "micro_strike", "name": "MICRO-STRIKE", "realName": "Sub-Atomic Raider", "role": "QUANTUM SKIRMISHER", "faction": "BATCH2", "vfxStyle": "kinetic", "color": "#ff3344", "accent": "#99d6ff", "desc": "Quantum mass-shifting armor, miniature evasions and giant stomps.", "baseHp": 145, "baseAtk": 23, "speed": 385, "jumpPower": 805, "attackRange": 108, "scale": 0.98, "skill1": {"name": "Shrink & Evade", "short": "SHRINK", "cd": 3}, "skill2": {"name": "Quantum Blink", "short": "BLINK", "cd": 5}, "ult": {"name": "Sub-Atomic Overload", "desc": "Unleash the fighter’s signature ultimate."}, "synergyName": "Sub-Atomic Overload", "art": "assets/characters/portrait_micro_strike.webp", "portrait": "assets/characters/portrait_micro_strike.webp"}
+,
+...V9_FIGHTERS
 ];
 export const ALL_FIGHTERS=HEROES;
 export const FIGHTER_BY_ID=Object.fromEntries(HEROES.map(f=>[f.id,f]));
@@ -224,7 +227,7 @@ export const FIGHTER_PROFILES={
 };
 export function getSpecialForFighter(fighter){const base=SPECIAL_BY_STYLE[fighter.vfxStyle]||SPECIAL_BY_STYLE.kinetic;return {...base,label:fighter.skill1?.name||base.label};}
 export function getFighterProfile(f) {
-  const p = FIGHTER_PROFILES[f && f.id] || { archetype: "FIGHTER", quote: "Victory belongs to the bold!" };
+  const p = FIGHTER_PROFILES[f && f.id] || { archetype: f.role || "FIGHTER", quote: f.desc || "Victory belongs to the bold!" };
   const pwr = Math.max(40, Math.min(100, Math.round(((f.baseAtk || 24) - 16) * 5.2 + 35)));
   const spd = Math.max(35, Math.min(100, Math.round(((f.speed || 350) - 270) * 0.65 + 20)));
   const arm = Math.max(35, Math.min(100, Math.round(((f.baseHp || 150) - 115) * 0.75 + 25)));

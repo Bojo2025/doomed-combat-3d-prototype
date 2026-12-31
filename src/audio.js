@@ -1,3 +1,5 @@
+import {V9_IDS} from "./roster_v9.js";
+import {V9_VOICE_LINES} from "./v9_voice_lines.js";
 // ============================================================================
 // DOOMED COMBAT v0.7 — Heroic Orchestral SoundFont Loops + Arena Soundscape + Layered Hollywood Foley SFX
 // Rock-solid Android WebView AudioContext unlock + Master Compressor/Limiter
@@ -20,6 +22,7 @@ class SoundEngine {
     this.samples = new Map();
     this.sampleStatus = {};
     this.loadPromise = null;
+    this.sampleRequests = new Map();
     this.musicGain = null;
     this.sfxGain = null;
     this.musicSource = null;
@@ -54,6 +57,7 @@ class SoundEngine {
       if (!this.ctx) return;
       if (document.hidden) {
         this.backgrounded = true;
+        this._cancelDeviceVoice();
         this.ctx.suspend().catch(() => {});
       } else {
         this.backgrounded = false;
@@ -69,6 +73,7 @@ class SoundEngine {
   loadSamples() {
     if (this.loadPromise) return this.loadPromise;
     if (!this._ensureGraph()) return Promise.resolve();
+    if (this.loadPromise) return this.loadPromise;
     const names = [
       "menu_theme", "combat_theme_1", "combat_theme_2", "combat_theme_3", "combat_theme_4", "boss_theme", "arena_ambience",
       "punch_whoosh", "punch_hit_light", "punch_hit_heavy", "heavy_boulder_hit", "sharp_martial_hit", "body_slam_thud", "block_heavy",
@@ -79,21 +84,7 @@ class SoundEngine {
     names.push(...v3Names.map(n=>"v3/"+n));
     // Keep concurrent downloads bounded. This also avoids transient connection resets on
     // localhost and phones while model/portrait preloads are active.
-    const loadOne = async(name) => {
-      for(let attempt=0;attempt<3;attempt++){
-        try {
-          const res = await fetch("assets/audio/" + name + (name.startsWith("v3/")?".wav":".ogg")+ (["v3/ironwolf_power3","v3/ironwolf_power4","v3/web_slinger_power4"].includes(name)?"?v=combat-v8-20261228":""),attempt?{cache:"reload"}:{});
-          if (!res.ok) throw new Error("HTTP " + res.status);
-          const arr = await res.arrayBuffer();
-          const buf = await this.ctx.decodeAudioData(arr);
-          this.samples.set(name, buf);
-          this.sampleStatus[name] = "ok";return;
-        } catch (err) {
-          this.sampleStatus[name] = "fallback:" + (err && err.message ? err.message : err);
-          if(attempt<2)await new Promise(r=>setTimeout(r,70*(attempt+1)));
-        }
-      }
-    };
+    const loadOne=name=>this._loadSampleOnce(name);
     this.loadPromise = (async()=>{
       let next=0;
       const worker=async()=>{while(next<names.length){const name=names[next++];await loadOne(name);}};
@@ -102,6 +93,28 @@ class SoundEngine {
     return this.loadPromise;
   }
 
+  _loadSampleOnce(name){
+    if(this.samples.has(name))return Promise.resolve(true);
+    if(this.sampleRequests.has(name))return this.sampleRequests.get(name);
+    const p=(async()=>{
+      for(let attempt=0;attempt<3;attempt++){
+        try{
+          const suffix=name.startsWith("v3/")?".wav":".ogg";
+          const res=await fetch("assets/audio/"+name+suffix,attempt?{cache:"reload"}:{});
+          if(!res.ok)throw new Error("HTTP "+res.status);
+          const buf=await this.ctx.decodeAudioData(await res.arrayBuffer());
+          this.samples.set(name,buf);this.sampleStatus[name]="ok";return true;
+        }catch(err){this.sampleStatus[name]="fallback:"+err.message;if(attempt<2)await new Promise(r=>setTimeout(r,70*(attempt+1)));}
+      }return false;
+    })().finally(()=>this.sampleRequests.delete(name));
+    this.sampleRequests.set(name,p);return p;
+  }
+  async loadFighterVoices(ids){
+    if(this.muted||!this._ensureGraph())return;
+    const names=[...new Set(ids)].filter(id=>!V9_IDS.includes(id)).flatMap(id=>["intro","power1","power2","power3","power4","super"].map(event=>"v3/"+id+"_"+event));
+    let i=0;const work=async()=>{while(i<names.length)await this._loadSampleOnce(names[i++]);};
+    await Promise.all([work(),work()]);
+  }
   _playSample(name, vol = 1.0, rate = 1.0) {
     const buf = this.samples.get(name);
     if (!buf || !this.ctx) return false;
@@ -256,6 +269,7 @@ class SoundEngine {
 
   toggleMute() {
     this.muted = !this.muted;
+    if(this.muted)this._cancelDeviceVoice();
     if (this.master && this.ctx) {
       this.master.gain.setValueAtTime(this.muted ? 0 : 1.35, this.ctx.currentTime);
     }
@@ -719,11 +733,29 @@ class SoundEngine {
     const k=["punch","kick","claw","web","flame","mech","prism","blade","elastic","tracer","heal","rock","hammer","shock","guard","jet","sonic","lightning","axe","storm","hex","quantum"].includes(style)?style:"punch";
     const n="v3/whoosh_"+k+"_"+Math.floor(Math.random()*2);this._record(n);return this._playSample(n,.65,.95+Math.random()*.12);
   }
+  _cancelDeviceVoice(){
+    try { if(this.deviceVoiceActive && typeof speechSynthesis!=="undefined")speechSynthesis.cancel(); } catch (_) {}
+    this.deviceVoiceActive=false;
+  }
   playV3Voice(id,event){
-    const n="v3/"+id+"_"+event;if(!this.samples.has(n)||this.muted)return false;
+    const key=id+"_"+event,n="v3/"+key;
+    if(this.muted||this.backgrounded||!this._ensureGraph())return false;
+    const line=V9_VOICE_LINES[key];
+    if(!line&&!this.samples.has(n))return false;
     const now=this.ctx.currentTime;
     if(event!=="intro"&&event!=="super"&&now-(this.lastVoiceAt||-99)<.70)return false;
-    this.lastVoiceAt=now;this._record(n);return this._playSample(n,.98,1);
+    this.lastVoiceAt=now;this._record(n);
+    if(!line)return this._playSample(n,.98,1);
+    // Public tester build: original lines are spoken on the device, without redistributing preview TTS recordings.
+    try {
+      if(typeof speechSynthesis==="undefined"||typeof SpeechSynthesisUtterance==="undefined")return false;
+      const u=new SpeechSynthesisUtterance(line);
+      const voices=speechSynthesis.getVoices().filter(v=>v.localService&&/^en[-_]/i.test(v.lang));
+      if(voices.length)u.voice=voices[V9_IDS.indexOf(id)%voices.length];
+      u.lang=u.voice?.lang||"en-US";u.rate=event==="intro"?.92:1.05;u.pitch=.85+(V9_IDS.indexOf(id)%5)*.09;u.volume=.95;
+      this._cancelDeviceVoice();this.deviceVoiceActive=true;
+      u.onend=u.onerror=()=>{this.deviceVoiceActive=false};speechSynthesis.speak(u);return true;
+    }catch(_){return false;}
   }
   playAnnouncerFight() {
     if (this.samples.has("fight")) {

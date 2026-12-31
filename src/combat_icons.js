@@ -1,4 +1,9 @@
 const paths={
+ heal:'<path d="M32 9v46M9 32h46"/><circle cx="32" cy="32" r="25"/>',
+ beam:'<path d="M6 14V50M6 32h51M19 24h37M19 40h37"/><path d="M56 18v28"/>',
+ blade:'<path d="M19 49L49 7l6-2-1 7-30 41M12 43l18 12M12 55l9 5"/>',
+ dodge:'<path d="M10 42h33M32 31l12 11-12 11M9 19l18 2M5 29h15"/><circle cx="42" cy="14" r="7"/>',
+ lightning:'<path d="M35 3L12 36h19l-5 25 28-38H35z"/>',
  punch:'<path d="M11 30V17a4 4 0 0 1 8 0v9-13a4 4 0 0 1 8 0v13-11a4 4 0 0 1 8 0v12-6a4 4 0 0 1 8 0v17c0 10-6 15-16 15S9 47 9 38l-2-7a4 4 0 0 1 7-3l4 6"/><path d="M15 49h22l-2 9H17z"/>',
  kick:'<path d="M18 7l17 3-3 25 16 6c8 3 8 9 4 12H15c-5 0-7-4-5-9l7-18z"/><path d="M13 45h40M19 15l15 3M18 23l14 3"/>',
  shield:'<path d="M32 6l20 8v17c0 14-8 22-20 29C20 53 12 45 12 31V14z"/><path d="M23 32l7 7 13-15"/>',

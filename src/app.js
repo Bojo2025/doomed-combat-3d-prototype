@@ -2,14 +2,15 @@
 // DOOMED COMBAT v0.6 — UI Controller, Character Select, 8-Way Multi-Touch & Keyboard
 // ============================================================================
 
-import { HEROES, FACTIONS, PROTOTYPE_FALLBACK, ALL_FIGHTERS, FIGHTER_BY_ID, getSpecialForFighter, getFighterProfile } from "./fighters.js?v=combat-v7-20261228";
+import { HEROES, FACTIONS, PROTOTYPE_FALLBACK, ALL_FIGHTERS, FIGHTER_BY_ID, getSpecialForFighter, getFighterProfile } from "./fighters.js?v=combat-v9";
 import { STAGES, STAGE_BY_ID } from "./stages.js";
-import {KITS,FIGHTER_IDS} from "./combat_kits.js?v=combat-v8-20261228";
-import {icon,CONTROL_DESCS} from "./combat_icons.js";
-import { KombatEngine } from "./engine3d.js?v=combat-v8.1";
-import { sound } from "./audio.js?v=combat-v8-20261228";
+import {KITS,FIGHTER_IDS} from "./combat_kits.js?v=combat-v9";
+import {icon,CONTROL_DESCS} from "./combat_icons.js?v=combat-v9";
+import { KombatEngine } from "./engine3d.js?v=combat-v9";
+import { sound } from "./audio.js?v=combat-v9";
 
 sound.installUnlockListeners();
+if(new URLSearchParams(location.search).get("silent")==="1") sound.muted=true;
 // Begin loading and decoding all roster portraits at boot, before character selection.
 const portraitCache=new Map();
 const portraitReady=Promise.allSettled(FIGHTER_IDS.map(id=>{
@@ -130,7 +131,7 @@ function renderRoster() {
       (fighter.isBoss ? " boss-tile" : "") +
       (fighter.id === state.p1Id ? " selected-p1" : "") +
       (fighter.id === state.p2Id ? " selected-p2" : "");
-    card.dataset.id = fighter.id;
+    card.dataset.id = fighter.id; card.tabIndex=0; card.setAttribute("role","button"); card.setAttribute("aria-label",fighter.name); card.addEventListener("keydown",ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();card.click();}});
 
     if (fighter.id === state.p1Id) {
       const b = document.createElement("span");
@@ -198,7 +199,7 @@ function updateSelectPreview() {
   document.getElementById("p2-preview-img").alt = p2.name + " portrait";
   document.getElementById("p2-preview-name").textContent = p2.name;
   document.getElementById("p2-preview-power").textContent =
-    p2.isBoss ? "5 BOSS POWERS" : "SUPER: " + (KITS[p2.id]?.super[0]||sp2.label);
+    "SUPER: " + (KITS[p2.id]?.super[0]||sp2.label);
   const pr2 = getFighterProfile(p2);
   const s2El = document.getElementById("p2-preview-stats");
   if (s2El) s2El.innerHTML = '<span class="stat-chip">PWR<span class="stat-bar pwr"><i style="width:' + pr2.pwr + '%"></i></span></span><span class="stat-chip">SPD<span class="stat-bar spd"><i style="width:' + pr2.spd + '%"></i></span></span><span class="stat-chip">ARM<span class="stat-bar arm"><i style="width:' + pr2.arm + '%"></i></span></span><span class="arch-pill">' + pr2.archetype + '</span>';
@@ -210,7 +211,7 @@ function updateSelectPreview() {
   if (state.mode === "boss") {
     stepEl.textContent = "PICK YOUR CHAMPION TO FACE LORD DOOM";
   } else if (state.mode === "ladder") {
-    stepEl.textContent = "PICK YOUR FIGHTER FOR THE 5-MATCH LADDER";
+    stepEl.textContent = "PICK YOUR FIGHTER FOR THE 6-MATCH LADDER";
   } else {
     stepEl.textContent = state.activeSlot === 1 ? "STEP 1: PICK YOUR FIGHTER" : "STEP 2: PICK OPPONENT OR RANDOM";
   }
@@ -252,13 +253,13 @@ async function openSelect(mode) {
 
   if (mode === "boss") {
     labelEl.textContent = "BOSS CHALLENGE";
-    state.p2Id = PROTOTYPE_FALLBACK.id;
+    state.p2Id = "lord_doom";
     state.stageId = "iron_citadel";
     randBtn.classList.add("hidden");
   } else if (mode === "ladder") {
     labelEl.textContent = "ARCADE TOWER (6 MATCHES)";
-    const shuffled = [...HEROES].filter((h) => h.id !== state.p1Id).sort(() => Math.random() - 0.5);
-    state.ladderQueue = [...shuffled.slice(0, 5).map((h) => h.id), PROTOTYPE_FALLBACK.id];
+    const shuffled = [...HEROES].filter((h) => h.id !== state.p1Id && h.id!=="lord_doom").sort(() => Math.random() - 0.5);
+    state.ladderQueue = [...shuffled.slice(0, 5).map((h) => h.id), "lord_doom"];
     state.ladderIndex = 0;
     state.towerStats = { totalTime: 0, maxCombo: 0, kos: 0 };
     state.p2Id = state.ladderQueue[0];
@@ -363,8 +364,8 @@ function launchCurrentFight() {
 
 document.getElementById("btn-start-fight").addEventListener("click", () => {
   if (state.mode === "ladder") {
-    const shuffled = [...HEROES].filter((h) => h.id !== state.p1Id).sort(() => Math.random() - 0.5);
-    state.ladderQueue = [...shuffled.slice(0, 5).map((h) => h.id), PROTOTYPE_FALLBACK.id];
+    const shuffled = [...HEROES].filter((h) => h.id !== state.p1Id && h.id!=="lord_doom").sort(() => Math.random() - 0.5);
+    state.ladderQueue = [...shuffled.slice(0, 5).map((h) => h.id), "lord_doom"];
     state.ladderIndex = 0;
     state.towerStats = { totalTime: 0, maxCombo: 0, kos: 0 };
     state.p2Id = state.ladderQueue[0];
@@ -845,3 +846,5 @@ document.getElementById("btn-realism-pilot").addEventListener("click",()=>openSe
 document.getElementById("btn-realism-swap").addEventListener("click",()=>openSelect("versus"));
 document.getElementById("btn-realism-versus").addEventListener("click",()=>launchPilot(false,true));
 for(const btn of document.querySelectorAll('[data-realism-move]'))btn.addEventListener("click",()=>engine.queueAttack(btn.dataset.realismMove));
+
+for(const [id,mode] of [["btn-arcade-v9","ladder"],["btn-boss-v9","boss"],["btn-survival-v9","survival"]])document.getElementById(id)?.addEventListener("click",()=>openSelect(mode));

@@ -28,3 +28,10 @@ CMU Graphics Lab Motion Capture Database
 https://mocap.cs.cmu.edu/
 BVH conversion by Bruce Hahn (https://mocap.cs.cmu.edu/resources.php).
 The data in this database was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. CMU permits inclusion in commercially sold products; sale of the raw motion data itself, including converted form, is prohibited. The game uses adapted combat/locomotion clips, not a raw motion-data product.
+
+MakeHuman / MakeHuman Community human base mesh and core asset proxies
+Core base and hair proxy asset headers identify CC0 release (September 2020).
+Copyright (C) 2020 Data Collection AB, Joel Palmius and Jonas Hauquier.
+https://www.makehumancommunity.org/
+https://creativecommons.org/publicdomain/zero/1.0/
+Character model geometry, outfit design and combat effects were customized for this project. The 108 newly authored fighter dialogue lines use browser-provided speech synthesis in the public playtest; preview-only rendered speech files are not distributed.

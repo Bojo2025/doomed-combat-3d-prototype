@@ -1,3 +1,4 @@
+import {V9_IDS} from "./roster_v9.js";
 // ============================================================================
 // DOOMED COMBAT 3D — Procedural Rigged 3D Humanoid Fighter Builder & Weight Classes
 // 100% Free Three.js Articulated THREE.Bone Hierarchy + PBR Armor Silhouettes
@@ -15,15 +16,16 @@ export const GLB_FIGHTER_MODELS = {
   red_mercenary:"assets/models/red_mercenary.glb", apex_vector:"assets/models/apex_vector.glb", cragtitan:"assets/models/cragtitan.glb",
   vanguard_prime:"assets/models/vanguard_prime.glb", skywarden:"assets/models/skywarden.glb", volt_king:"assets/models/volt_king.glb",
   hex_sovereign:"assets/models/hex_sovereign.glb", micro_strike:"assets/models/micro_strike.glb",
+  ...Object.fromEntries(V9_IDS.map(id=>[id,"assets/models/"+id+".glb"])),
 };
 
 // The supplied meshes were authored in different directions. Normalize their
 // visible fronts to +Z, without touching source geometry, skin weights or GLB files.
-const BATCH2_ANATOMICAL=new Set(["ironwolf","prism_veil","pyronova","web_slinger","hex_sovereign","micro_strike"]);
+const BATCH2_ANATOMICAL=new Set(["ironwolf","prism_veil","pyronova","web_slinger","hex_sovereign","micro_strike",...V9_IDS]);
 const FRONT_CORRECTION = {
   web_slinger: Math.PI / 2, ironwolf: Math.PI / 2,
   red_mercenary: Math.PI, apex_vector: Math.PI, pyronova: Math.PI,
-  cragtitan: Math.PI, talonwing: Math.PI, nightviper: Math.PI, lord_doom: Math.PI,
+  cragtitan: Math.PI, talonwing: Math.PI, lord_doom: Math.PI,
 };
 const _gltfLoader = new GLTFLoader();
 _gltfLoader.setMeshoptDecoder(MeshoptDecoder);

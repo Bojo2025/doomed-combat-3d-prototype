@@ -7,12 +7,12 @@ import * as THREE from "../vendor/three.module.min.js";
 import {updateCombatVFX7,impactCombatVFX7,disposeCombatVFX7} from "./combat_vfx7.js?v=combat-v7-20261228";
 import {cinema,impactJuice,tickJuice,clearJuice} from "./combat_juice7.js?v=combat-v8-20261228";
 import { RoomEnvironment } from "../vendor/RoomEnvironment.js";
-import { buildFighterRig3D, getFighterWeightProfile, preloadFighterModels, hasGlbModel } from "./rig3d.js?v=combat-v8-20261228";
+import { buildFighterRig3D, getFighterWeightProfile, preloadFighterModels, hasGlbModel } from "./rig3d.js?v=combat-v9";
 import { ANIMATION_CLIPS, LOOPING_STATES, buildClipsForRig } from "./animations3d.js?v=combat-v8-20261228";
-import { sound } from "./audio.js?v=combat-v8-20261228";
+import { sound } from "./audio.js?v=combat-v9";
 import {applyMocapClips,plantFeet,protectBatch2SpecialGuard} from "./realism_motion.js?v=combat-v8-20261228";
-import {KITS,makePowerSpecs,addPowerClips,initV3Fighter,updateV3Visual} from "./combat_kits.js?v=combat-v8-20261228";
-import {batchModule,V8_BATCH2} from "./batch1_combat.js?v=combat-v8-20261228";
+import {KITS,makePowerSpecs,addPowerClips,initV3Fighter,updateV3Visual} from "./combat_kits.js?v=combat-v9";
+import {batchModule,V8_BATCH2} from "./batch1_combat.js?v=combat-v9";
 import {isBatchProjectile,spawnBatchProjectile,updateBatchProjectile} from "./batch1_projectiles.js?v=combat-v7-20261228";
 import {prepareRealism,dressArena} from "./realism_arena.js?v=combat-v7-20261228";
 
@@ -701,7 +701,7 @@ export class KombatEngine3D {
     const matchToken = (this._matchToken = (this._matchToken || 0) + 1);
     if (hasGlbModel(p1Def?.id) || hasGlbModel(p2Def?.id)) {
       try {
-        await preloadFighterModels([p1Def?.id, p2Def?.id]);
+        await Promise.all([preloadFighterModels([p1Def?.id,p2Def?.id]),sound.loadFighterVoices?.([p1Def?.id,p2Def?.id])]);
       } catch (err) {
         console.error("Failed loading GLB fighter model:", err);
         throw err;
@@ -792,7 +792,7 @@ export class KombatEngine3D {
     // geometry, textures and bindings, which must never be disposed here.
     for(const f of [this.p1,this.p2])if(f&&V8_BATCH2.has(f.def.id)){
       batchModule(f)?.restore?.(f);
-      for(const name of ["webIron","v8VP","hexMicro"]){
+      for(const name of ["webIron","v8VP","hexMicro","rna","v9PPS","pcs9","v9OBM","jaf","mindArc"]){
         const pool=f[name]?.g;if(!pool)continue;
         const geometries=new Set(),materials=new Set();
         pool.traverse(o=>{if(o.geometry)geometries.add(o.geometry);for(const m of (Array.isArray(o.material)?o.material:[o.material]))if(m)materials.add(m);});
@@ -1533,7 +1533,7 @@ export class KombatEngine3D {
           if(!spec||(f.cooldowns[key]||0)>0)return false;
           if(spec.buff==="regen"&&(f.hp>f.maxHp-5||f.regenBudget<2))return false;
           if(spec.buff&&f.buffTimer>0)return false;
-          if(spec.buff)return dist<2.5||["jetflight","stormflight","ignite"].includes(spec.buff);
+          if(spec.buff)return dist<2.5||["jetflight","stormflight","ignite","rage","ferocity","regen"].includes(spec.buff);
           return close||spec.projectile||spec.zip||spec.field&&dist<spec.range-.25||spec.advance&&dist<1.55+spec.advance*(spec.activeEnd-spec.activeStart*.45);
         });
         if(viable.length&&attempt(viable[Math.floor(Math.random()*viable.length)].cmd))return;
@@ -1704,7 +1704,7 @@ export class KombatEngine3D {
     f.x = Math.max(ARENA_MIN_X, Math.min(ARENA_MAX_X, f.x));
 
     if(!f.grounded||f.vy>0){
-      const flying=f.buffTimer>0&&["jetflight","stormflight"].includes(f.buff)&&["idle","jump","walk_fwd","walk_back","attack"].includes(f.actionState)&&!["SK_DIVE","SK_SKYFALL","VK_CRASH"].includes(f.moveKey);
+      const flying=f.buffTimer>0&&["jetflight","stormflight"].includes(f.buff)&&["idle","jump","walk_fwd","walk_back","attack"].includes(f.actionState)&&!["SK_DIVE","SK_SKYFALL","VK_CRASH"].includes(f.moveKey)&&!MOVE_SPECS[f.moveKey]?.flightDive;
       if(flying){f.grounded=false;const aim=f.flightTarget||1.35;f.vy=THREE.MathUtils.clamp((aim-f.y)*9,-4,6);f.y=Math.max(.06,f.y+f.vy*motionDt);f.jumpPhase="hover";return;}
       const oldVy=f.vy;const g=BASE_GRAVITY*f.wp.gravityMult*(f.batchJuggleGrace>0&&f.actionState==="knockdown_air"?.68:1);
       f.y+=f.vy*motionDt-.5*g*motionDt*motionDt;f.vy-=g*motionDt;f.airAge=(f.airAge||0)+motionDt;
@@ -1889,7 +1889,7 @@ export class KombatEngine3D {
     const breakBasic=independentBasic&&!basicArmor&&def.basicLinkCount>=4;
     const atkMult = (att.def.baseAtk || 22) / 22;
     const scaling=independentBasic?repeatValue(REPEAT_DAMAGE,repeat):Math.max(.55,1-att.combo*.095);
-    const dmg = Math.max(independentBasic?1:3, Math.round(spec.damage * atkMult * scaling * (att.buff==="ignite"?1.13:1)));
+    const dmg = Math.max(independentBasic?1:3, Math.round(spec.damage * atkMult * scaling * (["ignite","rage","ferocity"].includes(att.buff)?1.13:1)));
     if(current){att.moveConfirmed=true;att.contactAt=att.moveTimer;}this.v3Events.push(att.def.id+":"+sourceKey+":hit");if(this.v3Events.length>100)this.v3Events.shift();
     this._damage(def,dmg);
     if(current)batchModule(att)?.impact?.(att,def,spec,impactPos,this);impactCombatVFX7(att,def,spec,impactPos,this);
