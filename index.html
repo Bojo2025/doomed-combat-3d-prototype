@@ -9,7 +9,7 @@
   <link rel="preload" as="image" href="assets/characters/portrait_ironwolf.webp" />
   <link rel="preload" as="image" href="assets/characters/portrait_prism_veil.webp" />
   <link rel="preload" as="image" href="assets/characters/portrait_pyronova.webp" />
-  <link rel="stylesheet" href="styles/kombat.css?v=combat-v9" />
+  <link rel="stylesheet" href="styles/kombat.css?v=combat-v10" />
 </head>
 <body>
   <div id="game-shell">
@@ -27,7 +27,7 @@
         </div>
       </div>
       <div class="title-content v110-home">
-        <div class="studio-badge">BOJO SOLUTIONS • COMBAT V9 • FULL 30-FIGHTER ROSTER</div>
+        <div class="studio-badge">BOJO SOLUTIONS • COMBAT V10 • 30-FIGHTER ROSTER</div>
         <h1 class="game-logo">
           <span class="logo-doomed">DOOMED</span>
           <span class="logo-kombat">COMBAT 3D</span>
@@ -38,7 +38,8 @@
           <button id="btn-realism-versus" class="btn-3d btn-secondary">QUICK MATCH</button>
           <button id="btn-arcade-v9" class="btn-3d btn-secondary">ARCADE TOWER</button>
           <button id="btn-survival-v9" class="btn-3d btn-secondary">SURVIVAL</button>
-          <button id="btn-boss-v9" class="btn-3d btn-secondary">LORD DOOM CHALLENGE</button>
+          <button id="btn-boss-v9" class="btn-3d btn-secondary">DoomZilla Challenge</button>
+          <button id="btn-title-shop" class="btn-3d btn-boss">UNLOCK SHOP <span class="coin-inline">◆ <span data-prog-coins>0</span></span></button>
           <button id="btn-title-controls" class="btn-3d btn-secondary">CONTROLS</button>
 
 
@@ -69,13 +70,14 @@
         <button id="btn-select-back" class="btn-small">← TITLE</button>
         <div class="select-title-wrap">
           <div id="select-mode-label" class="select-mode-badge">VERSUS MODE</div>
-          <div class="approved-roster-label">ALL 30 FIGHTERS</div>
+          <div class="approved-roster-label"><span data-unlocked-count>10</span>/30 UNLOCKED</div>
           <h2 id="select-step-title">STEP 1: PICK YOUR FIGHTER</h2>
         </div>
         <div class="select-keyboard-guide" aria-label="Keyboard controls"><strong>KEYBOARD:</strong> WASD / arrows · I/O punch · Q/E kick · 1–6 powers/combos · Shift guard · Space super</div>
         <div class="select-stage-wrap">
           <label for="stage-picker">ARENA:</label>
           <select id="stage-picker"></select>
+          <button id="btn-select-shop" class="btn-small prog-shop-short" aria-label="Open fighter unlock shop">◆ SHOP <span data-prog-coins>0</span></button>
         </div>
       </header>
 
@@ -179,7 +181,7 @@
         <div class="hud-fighter hud-p2">
           <div class="hud-bars">
             <div class="hud-name-row reverse">
-              <span id="hud-p2-name" class="hud-name">LORD DOOM</span>
+              <span id="hud-p2-name" class="hud-name">DOOMZILLA</span>
               <div id="hud-p2-orbs" class="win-orbs"><span class="orb"></span><span class="orb"></span></div>
             </div>
             <div class="hp-track">
@@ -313,17 +315,50 @@
           <div id="modal-quote" class="modal-quote"></div>
           <div id="modal-score" class="modal-score">2 — 0</div>
           <div id="modal-extra-stats" class="modal-extra-stats hidden"></div>
+          <div id="modal-rewards" class="prog-rewards hidden" role="status"></div>
           <div class="modal-actions">
             <button id="btn-next-ladder" class="btn-boss hidden">TOWER PROGRESS →</button>
             <button id="btn-next-survival" class="btn-survival hidden">NEXT CHALLENGER (+35% HP) →</button>
+            <button id="btn-double-coins" class="btn-boss hidden">WATCH AD • 2× COINS (DEMO)</button>
             <button id="btn-rematch" class="btn-primary">REMATCH</button>
             <button id="btn-back-select" class="btn-secondary">CHARACTER SELECT</button>
           </div>
         </div>
       </div>
     </section>
+    <!-- V10 LOCAL FIGHTER PROGRESSION -->
+    <dialog id="unlock-shop" class="prog-dialog prog-shop" aria-labelledby="unlock-shop-heading">
+      <header class="prog-head">
+        <div><div class="prog-eyebrow">FIGHT • EARN • UNLOCK</div><h2 id="unlock-shop-heading">FIGHTER UNLOCK SHOP</h2></div>
+        <div class="prog-ledger"><span>◆ <b data-prog-coins>0</b> COINS</span><span><b data-unlocked-count>10</b>/30 UNLOCKED</span></div>
+        <button id="btn-shop-close" class="btn-small" aria-label="Close shop">✕ CLOSE</button>
+      </header>
+      <div id="shop-status" class="prog-status" role="status">Win matches, clear the Arcade Tower or reach Survival milestones. Earn more coins for perfect rounds and Super finishes.</div>
+      <div id="shop-trial" class="prog-trial-status" role="status"></div>
+      <div id="shop-grid" class="prog-shop-grid"></div>
+      <div id="prog-dev-actions" class="prog-dev" hidden>
+        <button id="btn-prog-dev-unlock" class="btn-small">DEV · UNLOCK ALL</button>
+        <button id="btn-prog-dev-reset" class="btn-small">DEV · RESET PROGRESS</button>
+      </div>
+    </dialog>
+    <dialog id="fighter-lock-dialog" class="prog-dialog prog-lock" aria-labelledby="fighter-lock-name">
+      <header class="prog-head"><div class="prog-eyebrow">FIGHTER LOCKED</div><button id="btn-lock-close" class="btn-small" aria-label="Close details">✕ CLOSE</button></header>
+      <img id="fighter-lock-img" alt="" class="prog-locked-art" />
+      <h2 id="fighter-lock-name"></h2><p id="fighter-lock-hint"></p>
+      <div id="fighter-lock-status" class="prog-status" role="status"></div>
+      <div class="prog-lock-actions"><button id="btn-lock-buy" class="btn-fight">UNLOCK</button><button id="btn-lock-trial" class="btn-secondary">WATCH AD · 1 MATCH (DEMO)</button><button id="btn-lock-shop" class="btn-small">OPEN SHOP</button></div>
+    </dialog>
+    <dialog id="new-fighter-unlocked" class="prog-dialog prog-unlock" aria-labelledby="new-fighter-heading">
+      <div class="prog-unlock-ray" aria-hidden="true"></div>
+      <div class="prog-eyebrow">VICTORY REWARD</div>
+      <h2 id="new-fighter-heading">NEW FIGHTER UNLOCKED!</h2>
+      <img id="new-fighter-img" alt="Unlocked fighter" />
+      <h3 id="new-fighter-name"></h3>
+      <p id="new-fighter-note"></p>
+      <button id="btn-unlock-continue" class="btn-fight">CONTINUE</button>
+    </dialog>
   </div>
 
-  <script type="module" src="src/app.js?v=combat-v9"></script>
+  <script type="module" src="src/app.js?v=combat-v10"></script>
 </body>
 </html>

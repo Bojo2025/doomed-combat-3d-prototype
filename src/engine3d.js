@@ -4,17 +4,17 @@
 // THREE.AnimationMixer Cross-Fade State Machine, Hitstop, Bone-Attached Particles
 // ============================================================================
 import * as THREE from "../vendor/three.module.min.js";
-import {updateCombatVFX7,impactCombatVFX7,disposeCombatVFX7} from "./combat_vfx7.js?v=combat-v7-20261228";
-import {cinema,impactJuice,tickJuice,clearJuice} from "./combat_juice7.js?v=combat-v8-20261228";
+import {updateCombatVFX7,impactCombatVFX7,disposeCombatVFX7} from "./combat_vfx7.js?v=combat-v10";
+import {cinema,impactJuice,tickJuice,clearJuice} from "./combat_juice7.js?v=combat-v10";
 import { RoomEnvironment } from "../vendor/RoomEnvironment.js";
-import { buildFighterRig3D, getFighterWeightProfile, preloadFighterModels, hasGlbModel } from "./rig3d.js?v=combat-v9";
-import { ANIMATION_CLIPS, LOOPING_STATES, buildClipsForRig } from "./animations3d.js?v=combat-v8-20261228";
-import { sound } from "./audio.js?v=combat-v9";
-import {applyMocapClips,plantFeet,protectBatch2SpecialGuard} from "./realism_motion.js?v=combat-v8-20261228";
-import {KITS,makePowerSpecs,addPowerClips,initV3Fighter,updateV3Visual} from "./combat_kits.js?v=combat-v9";
-import {batchModule,V8_BATCH2} from "./batch1_combat.js?v=combat-v9";
-import {isBatchProjectile,spawnBatchProjectile,updateBatchProjectile} from "./batch1_projectiles.js?v=combat-v7-20261228";
-import {prepareRealism,dressArena} from "./realism_arena.js?v=combat-v7-20261228";
+import { buildFighterRig3D, getFighterWeightProfile, preloadFighterModels, hasGlbModel } from "./rig3d.js?v=combat-v10";
+import { ANIMATION_CLIPS, LOOPING_STATES, buildClipsForRig } from "./animations3d.js?v=combat-v10";
+import { sound } from "./audio.js?v=combat-v10";
+import {applyMocapClips,plantFeet,protectBatch2SpecialGuard} from "./realism_motion.js?v=combat-v10";
+import {KITS,makePowerSpecs,addPowerClips,initV3Fighter,updateV3Visual} from "./combat_kits.js?v=combat-v10";
+import {batchModule,V8_BATCH2} from "./batch1_combat.js?v=combat-v10";
+import {isBatchProjectile,spawnBatchProjectile,updateBatchProjectile} from "./batch1_projectiles.js?v=combat-v10";
+import {prepareRealism,dressArena} from "./realism_arena.js?v=combat-v10";
 
 const ARENA_MIN_X = -6.8;
 const ARENA_MAX_X = 6.8;
@@ -715,6 +715,8 @@ export class KombatEngine3D {
     this.p1Wins = 0;
     this.p2Wins = 0;
     this.maxComboP1 = 0;
+    this.rewardPerfectRounds = 0;
+    this.rewardSuperFinish = false;
     this.matchStartTime = performance.now();
 
     while (this.fighterGroup.children.length) {
@@ -742,6 +744,8 @@ export class KombatEngine3D {
   }
 
   _startRound() {
+    this.rewardRoundDamaged = false;
+    this.rewardSuperFinish = false;
     clearJuice(this);
     this.timer = 99;
     this.timerAcc = 0;
@@ -1119,7 +1123,9 @@ export class KombatEngine3D {
 
   _damage(f, amount, min = 0) {
     f.displayHp = Math.max(f.displayHp,f.hp);
+    const before = f.hp;
     f.hp = Math.max(min, f.hp - amount);
+    if(f.side === 1 && f.hp < before) this.rewardRoundDamaged = true;
     f.damageDelay = .16;
     f.trainingHealDelay = 3.0; f.lastDamageTime=0;
     this._emitHud();
@@ -1826,7 +1832,7 @@ export class KombatEngine3D {
     if (!hit) return;
     this._applyV3Impact(att,def,spec,impactPos.clone());
   }
-  _applyV3Impact(att,def,spec,impactPos,sourceKey=att.moveKey){
+  _applyV3Impact(att,def,spec,impactPos,sourceKey=att.moveKey,projectileSuper=null){
     if(def.hp<=0||this.phase!=="fight"||this._wakeProtected(def))return;
     const current=att.actionState==="attack"&&att.moveKey===sourceKey;
     // A projectile may land after its animation ends. It still damages once,
@@ -1870,9 +1876,10 @@ export class KombatEngine3D {
       this.camShake = Math.max(this.camShake, 0.08);
       sound.playBlockHeavy?.();
       this.impactLight.position.set(impactPos.x,impactPos.y,impactPos.z+.45);
-      this.impactLight.color.set("#27dfff"); this.impactLightDecay=.75;
-      this._spawnParticles(impactPos, 12, "#88eeff", { speed: 4.6, dirX: -att.facing, life: 0.24 });
-      this._spawnShockwave(impactPos, "#36dfff", 1.5);
+      const bossWard=protectedState&&def.def.id==="lord_doom";
+      this.impactLight.color.set(bossWard?"#ff233d":"#27dfff"); this.impactLightDecay=.75;
+      this._spawnParticles(impactPos, 12,bossWard?"#ff7685":"#88eeff", { speed: 4.6, dirX: -att.facing, life: 0.24 });
+      this._spawnShockwave(impactPos,bossWard?"#ff2941":"#36dfff", 1.5);
       this._showBanner("BLOCK",guardedDamage?("CHIP "+guardedDamage):"NO DAMAGE","#72edff",420);
       this._emitHud();
       return;
@@ -1909,7 +1916,7 @@ export class KombatEngine3D {
 
     // Dynamic impact point light + camera shake + bone-attached sparks
     this.impactLight.position.set(impactPos.x, impactPos.y, impactPos.z + 0.6);
-    this.impactLight.color.set(spec.isSuper ? (att.def.accent || "#00e5ff") : "#ff9933");
+    this.impactLight.color.set(att.def.id==="lord_doom"&&spec.power?"#ff263e":spec.isSuper ? (att.def.accent || "#00e5ff") : "#ff9933");
     this.impactLightDecay = 1.0;
     this.camShake = Math.max(this.camShake, dramatic ? 0.40 : (heavy ? 0.25 : 0.11));
 
@@ -1937,7 +1944,7 @@ export class KombatEngine3D {
     def.moveKey = null; def.moveHitDone = true; def.blocking = false;def.comboPlan=[];def.superSequence=false;
     if (def.hp <= 0) {
       this._groundKnockdown(def);
-      this._triggerRoundEnd(att.side);
+      this._triggerRoundEnd(att.side, (projectileSuper ?? Boolean(current && att.superSequence)) || Boolean(spec.isSuper));
       return;
     }
     if(breakBasic&&def.grounded){
@@ -1991,7 +1998,7 @@ export class KombatEngine3D {
     const g=new THREE.Group();const mesh=new THREE.Mesh(new THREE.SphereGeometry(spec.projectile==="web"?.12:.18,12,8),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.90}));
     const halo=new THREE.Mesh(new THREE.SphereGeometry(.27,12,8),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.19,depthWrite:false,blending:THREE.AdditiveBlending}));g.add(halo,mesh);g.position.copy(p);this.fxGroup.add(g);
     const heading=target.clone().sub(p);heading.z=0;heading.normalize();
-    this.v3Projectiles.push({att,def,spec,g,velocity:heading.multiplyScalar(spec.projectileSpeed),life:spec.range/spec.projectileSpeed+.06,key:att.moveKey});
+    this.v3Projectiles.push({att,def,spec,g,velocity:heading.multiplyScalar(spec.projectileSpeed),life:spec.range/spec.projectileSpeed+.06,key:att.moveKey,superSequence:Boolean(att.superSequence)});
     sound.playV3Whoosh?.(spec.fx);
   }
   _updateV3Projectiles(dt){
@@ -2000,7 +2007,7 @@ export class KombatEngine3D {
       const p=this._getBoneWorldPos(q.def,"Chest",new THREE.Vector3()),d=q.g.position.clone().sub(old);
       const t=THREE.MathUtils.clamp(p.clone().sub(old).dot(d)/Math.max(.00001,d.lengthSq()),0,1);const closest=old.clone().addScaledVector(d,t);
       const hit=q.def.hp>0&&q.def.actionState!=="knockdown_ground"&&!this._wakeProtected(q.def)&&Math.hypot(closest.x-p.x,closest.y-p.y)<.52;
-      if(hit){this._applyV3Impact(q.att,q.def,q.spec,closest,q.key);q.life=0;}
+      if(hit){this._applyV3Impact(q.att,q.def,q.spec,closest,q.key,q.superSequence);q.life=0;}
       if(q.life<=0){this.fxGroup.remove(q.g);q.g.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});this.v3Projectiles.splice(i,1);}
       else if(Math.random()<.5)this._spawnParticles(q.g.position,1,KITS[q.att.def.id]?.color||"#ffaa22",{speed:.7,life:.19,scale:.55});
     }
@@ -2011,7 +2018,7 @@ export class KombatEngine3D {
     if(f.buff==="ignite"&&f.buffTimer>0){f.flameTick=(f.flameTick||0)-dt;if(f.flameTick<0){f.flameTick=.055;for(const n of ["L_Hand","R_Hand","L_Foot","R_Foot","Head"]){const p=this._getBoneWorldPos(f,n,new THREE.Vector3());this._spawnParticles(p,2,"#ff7a18",{speed:1.8,life:.24,scale:.7});}}}
   }
 
-  _triggerRoundEnd(winnerSide) {
+  _triggerRoundEnd(winnerSide, superHit=false) {
     if (this.phase !== "fight") return;
     this.phase = "ko_slowmo";
     this.phaseTimer = .48;
@@ -2021,8 +2028,11 @@ export class KombatEngine3D {
     this.hitstopTimer = .13;
     this.lastHitstopMs = 130;
     this._roundWinnerSide = winnerSide;
-    if (winnerSide === 1) this.p1Wins++;
-    else this.p2Wins++;
+    if (winnerSide === 1) {
+      this.p1Wins++;
+      if(!this.rewardRoundDamaged) this.rewardPerfectRounds++;
+    } else this.p2Wins++;
+    this.rewardSuperFinish = winnerSide === 1 && Boolean(superHit);
 
     const winner = winnerSide === 1 ? this.p1 : this.p2;
     const loser = winnerSide === 1 ? this.p2 : this.p1;
@@ -2071,6 +2081,8 @@ export class KombatEngine3D {
         wasBoss: this.p2.def.id === "lord_doom",
         matchTimeSec: elapsedSec,
         p1HpRatio: this.p1.hp / this.p1.maxHp,
+        perfectRounds: this.rewardPerfectRounds || 0,
+        superFinish: winnerSide === 1 && Boolean(this.rewardSuperFinish),
       });
     } else {
       this.round++;

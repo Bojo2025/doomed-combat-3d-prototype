@@ -13,7 +13,7 @@ export function spawnBatchProjectile(e,att,def,spec){
  if(type==='tracer'){const bullet=basic(new T.CapsuleGeometry(.041,.21,4,8),c);bullet.rotation.z=Math.PI/2;g.add(bullet);const trail=basic(new T.CapsuleGeometry(.024,.52,4,6),0xfce5a3,.55);trail.rotation.z=Math.PI/2;trail.position.x=-att.facing*.29;g.add(trail);}
  if(type==='lightning'){const geo=new T.BufferGeometry();geo.setAttribute('position',new T.BufferAttribute(new Float32Array(15*3),3));g.add(new T.Line(geo,new T.LineBasicMaterial({color:0x9ef9ff,transparent:true,opacity:.96})));g.children[0].frustumCulled=false;const node=basic(new T.SphereGeometry(.10,10,8),0xffffff);g.add(node);}
  g.name='batchProjectile_'+type;g.position.copy(p);e.fxGroup.add(g);const delta=target.clone().sub(p);const dist=Math.abs(target.x-p.x);const travel=Math.max(.12,Math.min(.56,dist/(spec.projectileSpeed||12)));const within=dist<=(spec.range||6)+.1;
- const q={batch:true,type,att,def,spec,g,origin:p.clone(),target:target.clone(),travel,age:0,life:travel+(type==='hammer'?.42:type==='lightning'?.18:.08),key:att.moveKey,hit:false,within};
+ const q={batch:true,type,att,def,spec,g,origin:p.clone(),target:target.clone(),travel,age:0,life:travel+(type==='hammer'?.42:type==='lightning'?.18:.08),key:att.moveKey,superSequence:Boolean(att.superSequence),hit:false,within};
  if(type==='tracer'){q.bounce=p.clone().lerp(target,.47);q.bounce.y=.08;q.bounce.z=0;}
  if(!within){q.target.x=p.x+att.facing*(spec.range||6);q.target.y=p.y;}
  e.v3Projectiles.push(q);e.v3Events.push('projectile:'+att.def.id+':'+type);
@@ -25,6 +25,6 @@ export function updateBatchProjectile(e,q,dt){
  else if(type==='boulder'){g.position.copy(q.origin).lerp(target,t);g.position.y+=.5*Math.sin(Math.PI*t);g.rotation.z-=dt*6;g.rotation.y+=dt*4;}
  else if(type==='disc'){g.position.copy(q.origin).lerp(target,t);g.rotation.x+=dt*19;}
  else if(type==='hammer'){if(t<1)g.position.copy(q.origin).lerp(target,t);else {const ret=Math.min(1,(q.age-q.travel)/.36),hand=e._getBoneWorldPos(att,'R_Hand',V());g.position.copy(q.impactPoint||target).lerp(hand,ret);if(ret>=1){att.hammerInFlight=false;e._spawnParticles(hand,12,'#82dfff',{speed:2.5,life:.22});e._spawnShockwave(hand,'#82dfff',.9);q.life=0;}}g.rotation.z+=dt*22;}
- if(t>=1&&!q.hit){q.hit=true;q.impactPoint=target.clone();if(q.within&&def.hp>0&&(def.actionState!=='knockdown_ground'||def.batchJuggleGrace>0&&def.batchJuggleOwner===att.side)&&!e._wakeProtected(def)&&Math.abs(def.x-att.x)<(spec.range||6)+2){e._applyV3Impact(att,def,spec,target.clone(),q.key);}if(type==='boulder'){e._spawnParticles(target,24,'#7185a2',{dust:true,speed:6.8,life:.48,scale:1.4});e._spawnShockwave(target,'#84bbef',2.4);}}
+ if(t>=1&&!q.hit){q.hit=true;q.impactPoint=target.clone();if(q.within&&def.hp>0&&(def.actionState!=='knockdown_ground'||def.batchJuggleGrace>0&&def.batchJuggleOwner===att.side)&&!e._wakeProtected(def)&&Math.abs(def.x-att.x)<(spec.range||6)+2){e._applyV3Impact(att,def,spec,target.clone(),q.key,q.superSequence);}if(type==='boulder'){e._spawnParticles(target,24,'#7185a2',{dust:true,speed:6.8,life:.48,scale:1.4});e._spawnShockwave(target,'#84bbef',2.4);}}
  if(type==='hammer'&&q.life<=0)att.hammerInFlight=false;return q.life<=0;
 }

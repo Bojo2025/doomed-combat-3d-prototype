@@ -47,13 +47,13 @@ function drawTrail(s,list,c,width){
 const trailFX=new Set(['blade','claw','hammer','axe','elastic','mech','jet','sonic','storm','flame','web']);
 export function updateCombatVFX7(f,opp,dt,e,spec){
  const s=init(f,e);s.time+=dt;s.count=0;s.shell.visible=s.rune.visible=false;
- const key=f.actionState==='attack'?f.moveKey:'',active=!!key&&!!spec?.power,fx=spec?.fx,c=colors[fx]||0x73dcff,t=f.moveTimer||0;
+ const key=f.actionState==='attack'?f.moveKey:'',active=!!key&&!!spec?.power,fx=spec?.fx,c=f.def.id==="lord_doom"?0xff2039:(colors[fx]||0x73dcff),t=f.moveTimer||0;
  if(key!==s.key){s.key=key;s.trail=[[],[]];s.clock=0;}
  if(f.shieldFx)f.shieldFx.visible=false;
  const shield=f.buffTimer>0&&['barrier','wingshield','heatshield','deflect','granite','rebound'].includes(f.buff)||active&&!!spec.buff&&['barrier','wingshield','heatshield','deflect'].includes(spec.buff);
  if(shield){
   s.shell.visible=true;s.shell.position.set(f.x,f.y+.94,0);s.shell.scale.set(.90,1.16,.68);
-  s.shell.material.uniforms.c.value.setHex(f.buff==='heatshield'?0xff7020:0x72daff);s.shell.material.uniforms.alpha.value=.82;s.shell.material.uniforms.t.value=s.time;
+  s.shell.material.uniforms.c.value.setHex(f.def.id==="lord_doom"?0xff2039:f.buff==='heatshield'?0xff7020:0x72daff);s.shell.material.uniforms.alpha.value=.82;s.shell.material.uniforms.t.value=s.time;
  }
  const rune=active&&!!(spec.field||spec.finisher)&&!spec.buff&&(/SLAM|CROWN|FAULT|CRATER|SKYFALL|NOVA|BURST|TRAP|CLAP|WAVE/.test(key));
  if(rune||s.impact>0){
@@ -92,5 +92,5 @@ export function updateCombatVFX7(f,opp,dt,e,spec){
  if(active&&fx==='web'&&key==='WS_SWING'){const p=bone(e,f,'R_Hand');quad(s,p,p.clone().add(V(f.facing*1.2,2.5,.02)),.022,.01,c,.85);}
  s.geo.setDrawRange(0,s.count);s.geo.attributes.position.needsUpdate=true;s.geo.attributes.color.needsUpdate=true;s.ribbon.visible=s.count>0;
 }
-export function impactCombatVFX7(att,def,spec,pos,e){if(!spec?.power)return;const s=init(att,e);if(spec.field||spec.finisher||spec.multi){s.impact=.34;s.impactPos.copy(pos);s.impactColor=colors[spec.fx]||0x73dcff;}}
+export function impactCombatVFX7(att,def,spec,pos,e){if(!spec?.power)return;const s=init(att,e);if(spec.field||spec.finisher||spec.multi){s.impact=.34;s.impactPos.copy(pos);s.impactColor=att.def.id==="lord_doom"?0xff2039:(colors[spec.fx]||0x73dcff);}}
 export function disposeCombatVFX7(f){const s=f?.vfx7;if(!s)return;s.group.parent?.remove(s.group);s.group.traverse(o=>{o.geometry?.dispose();o.material?.dispose();});f.vfx7=null;}

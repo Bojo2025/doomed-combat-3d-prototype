@@ -1,4 +1,4 @@
-import {V9_IDS} from "./roster_v9.js";
+import {V9_IDS} from "./roster_v9.js?v=combat-v10";
 // ============================================================================
 // DOOMED COMBAT 3D — Procedural Rigged 3D Humanoid Fighter Builder & Weight Classes
 // 100% Free Three.js Articulated THREE.Bone Hierarchy + PBR Armor Silhouettes
@@ -79,7 +79,7 @@ export async function preloadFighterModels(fighterIds = []) {
         return Promise.resolve(s);
       }
       if (_glbPromiseCache.has(id)) return _glbPromiseCache.get(id);
-      const url = GLB_FIGHTER_MODELS[id] + (id==="apex_vector"?"?v=combat-v72-20261228":["web_slinger","ironwolf","prism_veil","pyronova","hex_sovereign","micro_strike"].includes(id)?"?v=combat-v8-20261228":"?v=combat-v7-20261228");
+      const url = GLB_FIGHTER_MODELS[id] + (id==="lord_doom"?"?v=combat-v10":id==="apex_vector"?"?v=combat-v72-20261228":["web_slinger","ironwolf","prism_veil","pyronova","hex_sovereign","micro_strike"].includes(id)?"?v=combat-v8-20261228":"?v=combat-v7-20261228");
       const p = new Promise((resolve, reject) => {
         _gltfLoader.load(
           url,
@@ -341,7 +341,7 @@ export function buildFighterRig3D(fighter) {
   const primaryHex = fighter.color || "#ff2a4a";
   const accentHex = fighter.accent || "#00e5ff";
 
-  const isDoom = id === "lord_doom";
+  if(id==="lord_doom") throw new Error("DoomZilla requires its authored mechanical model");
   const isRocky = id === "cragtitan" || id === "crag_warden";
   const isCrystal = id === "prism_veil" || id === "phase_wraith";
   const isMerc = id === "red_mercenary";
@@ -350,32 +350,32 @@ export function buildFighterRig3D(fighter) {
   const isShield = id === "vanguard_prime" || id === "bastion_x";
   const isApex = id === "apex_vector";
   const isWeb = id === "web_slinger";
-  const hasCape = isDoom || isVolt || id === "hex_sovereign" || id === "crimson_hex" || id === "sol_apex" || id === "mind_sovereign";
+  const hasCape = isVolt || id === "hex_sovereign" || id === "crimson_hex" || id === "sol_apex" || id === "mind_sovereign";
 
   // Palette materials
   const armorMat = makeMat(
-    isDoom ? "#202824" : isRocky ? primaryHex : primaryHex,
+    primaryHex,
     {
       metalness: isRocky ? 0.14 : isCrystal ? 0.78 : 0.62,
       roughness: isRocky ? 0.85 : isCrystal ? 0.18 : 0.34,
     }
   );
-  const darkSuitMat = makeMat(isDoom ? "#111615" : "#181b22", { metalness: 0.25, roughness: 0.65 });
+  const darkSuitMat = makeMat("#181b22", { metalness: 0.25, roughness: 0.65 });
   const trimMat = makeMat(
-    isDoom ? "#d4af37" : isRocky ? "#4a2511" : accentHex,
+    isRocky ? "#4a2511" : accentHex,
     { metalness: 0.75, roughness: 0.28 }
   );
   const glowMat = makeMat(
-    isDoom ? "#00ff9d" : isRocky ? "#ff7711" : accentHex,
+    isRocky ? "#ff7711" : accentHex,
     {
       metalness: 0.1,
       roughness: 0.2,
-      emissive: isDoom ? "#00ff9d" : isRocky ? "#ff6600" : accentHex,
+      emissive: isRocky ? "#ff6600" : accentHex,
       emissiveIntensity: 2.1,
     }
   );
   const hoodCapeMat = makeMat(
-    isDoom ? "#8a0e22" : isVolt ? "#9c1428" : primaryHex,
+    isVolt ? "#9c1428" : primaryHex,
     { metalness: 0.12, roughness: 0.78 }
   );
 
@@ -451,7 +451,7 @@ export function buildFighterRig3D(fighter) {
     addMesh(Chest, new THREE.OctahedronGeometry(0.075, 0), glowMat, [0, 0.15, 0.16 * lt]);
   }
 
-  // Cape for Doom, Volt-King, Arcane overlords
+  // Cape for Volt-King and arcane fighters
   if (hasCape) {
     addMesh(Chest, new THREE.BoxGeometry(0.50 * tw, 0.96, 0.04), hoodCapeMat, [0, -0.28, -0.17 * lt], [0.14, 0, 0]);
     addMesh(Chest, new THREE.BoxGeometry(0.52 * tw, 0.08, 0.06), trimMat, [0, 0.20, -0.14 * lt]);
@@ -461,17 +461,7 @@ export function buildFighterRig3D(fighter) {
   addMesh(Neck, new THREE.CylinderGeometry(0.07 * lt, 0.085 * lt, 0.12, 8), darkSuitMat, [0, 0.05, 0]);
 
   // Head / Iconic Helmet / Hood / Visor
-  if (isDoom) {
-    // Lord Doom: Dark iron-gold mask + deep crimson hood + blazing emerald eyes
-    addMesh(Head, new THREE.BoxGeometry(0.21, 0.25, 0.22), trimMat, [0, 0.05, 0.01]);
-    addMesh(Head, new THREE.ConeGeometry(0.22, 0.32, 7), hoodCapeMat, [0, 0.13, -0.04], [-0.22, 0, 0]);
-    addMesh(Head, new THREE.BoxGeometry(0.25, 0.26, 0.22), hoodCapeMat, [0, 0.06, -0.05]);
-    // Glowing emerald eyes
-    addMesh(Head, new THREE.BoxGeometry(0.06, 0.028, 0.04), glowMat, [0.052, 0.08, 0.115], [0, 0, -0.18]);
-    addMesh(Head, new THREE.BoxGeometry(0.06, 0.028, 0.04), glowMat, [-0.052, 0.08, 0.115], [0, 0, 0.18]);
-    // Metallic faceplate grille
-    addMesh(Head, new THREE.BoxGeometry(0.12, 0.06, 0.04), darkSuitMat, [0, -0.01, 0.115]);
-  } else if (isRocky) {
+  if (isRocky) {
     // Cragtitan / Crag-Warden: Rocky horned brow & magma eyes
     addMesh(Head, new THREE.DodecahedronGeometry(0.16 * lt, 0), armorMat, [0, 0.06, 0]);
     addMesh(Head, new THREE.BoxGeometry(0.22, 0.06, 0.16), trimMat, [0, 0.13, 0.06]);
@@ -501,13 +491,8 @@ export function buildFighterRig3D(fighter) {
   const pauldronGeo = isRocky
     ? new THREE.DodecahedronGeometry(0.155 * lt, 0)
     : new THREE.SphereGeometry(0.125 * lt, 8, 8);
-  addMesh(L_Shoulder, pauldronGeo, isDoom ? trimMat : armorMat, [0.03, 0.02, 0], [0, 0, 0], [1.15, 0.9, 1.05]);
-  addMesh(R_Shoulder, pauldronGeo, isDoom ? trimMat : armorMat, [-0.03, 0.02, 0], [0, 0, 0], [1.15, 0.9, 1.05]);
-  if (isDoom) {
-    addMesh(L_Shoulder, new THREE.ConeGeometry(0.04, 0.14, 5), trimMat, [0.10, 0.10, 0], [0, 0, -0.5]);
-    addMesh(R_Shoulder, new THREE.ConeGeometry(0.04, 0.14, 5), trimMat, [-0.10, 0.10, 0], [0, 0, 0.5]);
-  }
-
+  addMesh(L_Shoulder, pauldronGeo, armorMat, [0.03, 0.02, 0], [0, 0, 0], [1.15, 0.9, 1.05]);
+  addMesh(R_Shoulder, pauldronGeo, armorMat, [-0.03, 0.02, 0], [0, 0, 0], [1.15, 0.9, 1.05]);
   // Arms (UpperArm, Forearm, Gauntlet Hand)
   for (const [ua, fa, ha] of [[L_UpperArm, L_Forearm, L_Hand], [R_UpperArm, R_Forearm, R_Hand]]) {
     addMesh(ua, new THREE.CylinderGeometry(0.068 * lt, 0.058 * lt, 0.28, 8), darkSuitMat, [0, -0.14, 0]);
@@ -519,7 +504,7 @@ export function buildFighterRig3D(fighter) {
       ? new THREE.DodecahedronGeometry(0.095 * lt, 0)
       : new THREE.BoxGeometry(0.095 * lt, 0.105 * lt, 0.105 * lt);
     addMesh(ha, fistGeo, isRocky ? armorMat : trimMat, [0, -0.04, 0.01]);
-    if (isRocky || isDoom || isApex || isCrystal) {
+    if (isRocky || isApex || isCrystal) {
       addMesh(ha, new THREE.BoxGeometry(0.07 * lt, 0.04, 0.07 * lt), glowMat, [0, -0.05, 0.05]);
     }
   }
@@ -545,9 +530,6 @@ export function buildFighterRig3D(fighter) {
     addMesh(L_WeaponSocket, new THREE.TorusGeometry(0.24, 0.025, 6, 16), glowMat, [0.08, 0, 0.06], [0, Math.PI / 2, 0]);
   } else if (isCrystal || isApex) {
     addMesh(R_WeaponSocket, new THREE.ConeGeometry(0.045, 0.52, 6), glowMat, [0, 0, 0.26], [Math.PI / 2, 0, 0]);
-  } else if (isDoom) {
-    // Arcane Emerald Orb / Gauntlet Core on Right Hand
-    addMesh(R_WeaponSocket, new THREE.OctahedronGeometry(0.09, 0), glowMat, [0, 0, 0.08]);
   }
 
   // Legs (Thigh, Shin/Greave, Combat Boot)

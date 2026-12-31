@@ -1,11 +1,12 @@
-// V9 psychic and arcane combat: original designs for Mind X, Witch X and Lord Doom.
+// V9 psychic and arcane combat: original designs for Mind X, Witch X and DoomZilla.
 // All geometry is pooled per combatant; the normal engine owns damage, cooldown, meter,
 // blocking, hit-stop, AI, knockdowns and the common animation/state machine.
 import * as T from "../vendor/three.module.min.js";
+import {initDoomzillaFx,updateDoomzillaFx} from "./doomzilla_fx.js?v=combat-v10";
 export const kits={
  mind_sovereign:{color:"#57dfff",powers:[["MX_LANCE","Psionic Lance","projectile",2.8],["MX_FREEZE","Mind Freeze","trap",4.2],["MX_SHIELD","Neural Shield","shield",4.6],["MX_MANIP","Mental Manipulation","launch",3.8]],combos:[["Neural Barrage",["MX_LANCE","MX_FREEZE","MX_BARRAGE"]],["Psychic Overload",["MX_MANIP","MX_LANCE","MX_CRUSH"]]],super:["Mindstorm",["MX_FREEZE","MX_BARRAGE","MX_MINDSTORM"]],passive:"The neural helmet amplifies psychic fields; defensive shielding is time limited.",intro:"Every thought betrays your next move.",voice:["Psionic lance!","Mind freeze!","Neural shield!","Your mind is mine!"],finisher:"Mindstorm!"},
  crimson_hex:{color:"#ff345e",powers:[["WX_BOLTS","Hex Bolts","projectile",2.8],["WX_WARP","Reality Warp","trap",4.0],["WX_GRIP","Telekinetic Grip","launch",3.9],["WX_BARRIER","Chaos Barrier","shield",4.6]],combos:[["Scarlet Weave",["WX_BOLTS","WX_WARP","WX_WEAVE"]],["Arcane Cataclysm",["WX_GRIP","WX_WEAVE","WX_CATACLYSM"]]],super:["Chaos Annihilation",["WX_WARP","WX_GRIP","WX_CHAOS"]],passive:"Chaos magic shapes temporary traps and an absorbing scarlet barrier.",intro:"Reality is mine to shape.",voice:["Hex bolts!","Reality warp!","Rise and fall!","Chaos barrier!"],finisher:"Chaos annihilation!"},
- lord_doom:{color:"#55f899",powers:[["LD_RAY","Ion Gauntlet","projectile",2.9],["LD_AEGIS","Sovereign Aegis","shield",4.7],["LD_RIFT","Aether Rift","vanish",3.8],["LD_GRAV","Gravity Edict","trap",4.1]],combos:[["Overlord Circuit",["LD_RAY","LD_GRAV","LD_SURGE"]],["Iron Dominion",["LD_RIFT","LD_RAY","LD_IMPACT"]]],super:["Dominion Absolute",["LD_GRAV","LD_SURGE","LD_DOMINION"]],passive:"Aether-powered armor projects short-lived armored wards and spatial distortion.",intro:"The age of my dominion has arrived.",voice:["Ion gauntlet!","Aegis engaged!","Through the rift!","Gravity obeys!"],finisher:"Dominion absolute!"}
+ lord_doom:{color:"#ff263e",powers:[["LD_RAY","Ion Gauntlet","projectile",2.9],["LD_AEGIS","Sovereign Aegis","shield",4.7],["LD_RIFT","Aether Rift","vanish",3.8],["LD_GRAV","Gravity Edict","trap",4.1]],combos:[["Overlord Circuit",["LD_RAY","LD_GRAV","LD_SURGE"]],["Iron Dominion",["LD_RIFT","LD_RAY","LD_IMPACT"]]],super:["Dominion Absolute",["LD_GRAV","LD_SURGE","LD_DOMINION"]],passive:"Crimson plasma conduits project short-lived armored wards and distort space.",intro:"The age of my dominion has arrived.",voice:["Ion gauntlet!","Aegis engaged!","Through the rift!","Gravity obeys!"],finisher:"Dominion absolute!"}
 };
 export function specs(p){return {
  // Ranged casts use a genuinely damaging, range-gated field: the pooled emissive
@@ -37,7 +38,7 @@ const cl=x=>T.MathUtils.clamp(x,0,1),smooth=x=>{x=cl(x);return x*x*(3-2*x);};
 const bp=(e,f,n)=>e._getBoneWorldPos(f,n,V());
 const M=(g,c,o=.9)=>new T.Mesh(g,new T.MeshBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,toneMapped:false}));
 const tor=(r,w,c,n=40)=>M(new T.TorusGeometry(r,w,6,n),c,.83);
-const colors={mind_sovereign:[0x28d4ff,0xc9faff,0x3570ff],crimson_hex:[0xff1746,0xffbbcd,0x9e134b],lord_doom:[0x39f998,0xd1ffad,0x74b9b0]};
+const colors={mind_sovereign:[0x28d4ff,0xc9faff,0x3570ff],crimson_hex:[0xff1746,0xffbbcd,0x9e134b],lord_doom:[0xff142c,0xffc2b4,0xff536b]};
 const modes={lance:"mind",freeze:"mind",manip:"mind",barrage:"mind",crush:"mind",mindstorm:"mind",bolts:"witch",warp:"witch",grip:"witch",weave:"witch",cataclysm:"witch",chaos:"witch",ray:"doom",rift:"doom",gravity:"doom",surge:"doom",impact:"doom",dominion:"doom"};
 function place(s,o,p){o.position.copy(s.g.worldToLocal(p.clone()));o.visible=true;}
 function plane(s,o,at,axis,r,angle=0){
@@ -116,6 +117,7 @@ export function init(f,e){
  s.dome=dome(col[0]);s.lines=meshPool(144);s.shards=new T.InstancedMesh(new T.OctahedronGeometry(.11),new T.MeshBasicMaterial({color:col[0],transparent:true,opacity:.68,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false}),28);s.shards.frustumCulled=false;
  s.g.add(...s.halos,...s.orbs,s.dome,s.lines,s.shards);
  s.g.children.forEach(o=>o.visible=false);
+ if(mode==="doom")s.doomzilla=initDoomzillaFx(f,s.g);
 }
 export function restore(f){
  const s=f.mindArc;if(!s)return;
@@ -243,6 +245,7 @@ export function update(f,opp,dt,e,spec){
  }
  if(s.linger>0&&!k&&s.last){plane(s,s.halos[3],s.last,V(0,.35,1),.52+(1-s.linger/.38)*.60,-s.time*8);}
  segments(s,s.list);
+ if(s.doomzilla)updateDoomzillaFx(s.doomzilla,f,s.g,s.time,dt,spec);
 }
 export function impact(f,opp,spec,pos,e){
  const s=f.mindArc;if(!s||!spec?.mindArc)return;

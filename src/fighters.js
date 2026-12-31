@@ -1,4 +1,4 @@
-import {V9_FIGHTERS} from "./roster_v9.js";
+import {V9_FIGHTERS} from "./roster_v9.js?v=combat-v10";
 // Ten approved fighters: existing four plus six Batch 1 combat integrations.
 export const FACTIONS=[{id:"ALL",label:"ALL 30"}];
 export const HEROES=[

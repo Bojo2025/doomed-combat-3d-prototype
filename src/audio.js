@@ -1,5 +1,5 @@
-import {V9_IDS} from "./roster_v9.js";
-import {V9_VOICE_LINES} from "./v9_voice_lines.js";
+import {V9_IDS} from "./roster_v9.js?v=combat-v10";
+import {V9_VOICE_LINES} from "./v9_voice_lines.js?v=combat-v10";
 // ============================================================================
 // DOOMED COMBAT v0.7 — Heroic Orchestral SoundFont Loops + Arena Soundscape + Layered Hollywood Foley SFX
 // Rock-solid Android WebView AudioContext unlock + Master Compressor/Limiter
@@ -67,6 +67,23 @@ class SoundEngine {
     });
     window.addEventListener("pagehide", () => { if (this.ctx) this.ctx.suspend().catch(() => {}); });
     window.addEventListener("pageshow", () => { if (this.ctx) { this.ctx.resume().catch(() => {}); } });
+
+    // The Android Capacitor wrapper explicitly permits media playback without a
+    // gesture. Browsers still wait for the user gesture handlers above.
+    // Defer until app.js has applied any explicit silent QA launch preference.
+    const startNativeMenu = () => {
+      const cap = window.Capacitor;
+      const nativeAndroid = cap?.isNativePlatform?.() === true && cap?.getPlatform?.() === "android";
+      if (!nativeAndroid || this.muted || document.hidden ||
+          new URLSearchParams(location.search).get("silent") === "1") return;
+      this.unlock();
+      this._syncMusic();
+    };
+    queueMicrotask(startNativeMenu);
+    document.addEventListener("visibilitychange", () => {
+      // Covers a native WebView that was originally mounted while backgrounded.
+      if (!this.ctx && !document.hidden) startNativeMenu();
+    });
   }
 
   // ==================== v0.5 SAMPLED AUDIO ====================
@@ -103,7 +120,15 @@ class SoundEngine {
           const res=await fetch("assets/audio/"+name+suffix,attempt?{cache:"reload"}:{});
           if(!res.ok)throw new Error("HTTP "+res.status);
           const buf=await this.ctx.decodeAudioData(await res.arrayBuffer());
-          this.samples.set(name,buf);this.sampleStatus[name]="ok";return true;
+          this.samples.set(name,buf);
+          this.sampleStatus[name]="ok";
+          // Start the requested music as soon as its own sample decodes; do not
+          // delay the opening theme until hundreds of combat SFX have loaded.
+          const want=this.desiredMusic;
+          const key=want&&(want.includes("_theme")?want:want+"_theme");
+          if(name===key)this._syncMusic();
+          else if(name==="arena_ambience")this._syncAmbience();
+          return true;
         }catch(err){this.sampleStatus[name]="fallback:"+err.message;if(attempt<2)await new Promise(r=>setTimeout(r,70*(attempt+1)));}
       }return false;
     })().finally(()=>this.sampleRequests.delete(name));

@@ -1265,7 +1265,7 @@ button:active {
 
 /* ==================== v1.1.0 AAA TEKKEN/MK UPGRADE ==================== */
 
-/* 1. HOME SCREEN FACE-OFF (PROMINENT WEB SLINGER vs LORD DOOM, ZERO CLIPPING) */
+/* 1. HOME SCREEN FACE-OFF (PROMINENT WEB SLINGER vs DOOMZILLA, ZERO CLIPPING) */
 #screen-title {
   overflow: hidden !important;
   display: none;
@@ -1993,4 +1993,111 @@ html { -webkit-text-size-adjust: 100% !important; text-size-adjust: 100% !import
 @media (max-width:600px) and (orientation:portrait){
  #screen-select .roster-grid{grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:52px}
  #screen-select .matchup-bar{flex:0 0 auto;min-height:180px!important}
+}
+
+/* ==================== COMBAT V10 · UNLOCKED ROSTER / REWARDS ==================== */
+#screen-select .fighter-locked{border-color:#645747;background:radial-gradient(ellipse at center,#42434a,#111520 70%)}
+#screen-select .fighter-locked img{filter:grayscale(1) brightness(.04) drop-shadow(0 0 2px #95a2b0);opacity:.88;background:transparent}
+#screen-select .fighter-locked.selected-p2{border-color:#ff3355;box-shadow:0 0 7px #ff335599}
+#screen-select .fighter-locked .lock-name{padding:9px 2px 2px!important;background:linear-gradient(transparent,#080a11f7 38%)}
+.roster-lock-hint{display:block;color:#ffdb89;font-size:clamp(7px,.76vw,10px);letter-spacing:0;line-height:1;white-space:nowrap}
+.roster-lock-icon{position:absolute;left:50%;top:33%;transform:translate(-50%,-50%);font-size:clamp(13px,3vh,23px);font-family:Arial,sans-serif;text-shadow:0 2px 9px #000;z-index:1;color:#e6bc65}
+#screen-select .fighter-trial{border-color:#b89efb;box-shadow:0 0 7px #b89efb88}
+.roster-trial-label{position:absolute;top:2px;right:2px;z-index:4;background:#bba5ff;color:#1b1033;font-size:9px;font-weight:900;padding:2px 4px;border-radius:3px}
+#screen-select .roster-badge.boss{top:3px;left:auto;right:3px;z-index:4}
+#screen-select .selected-p2 .roster-badge.boss{left:3px;right:auto}
+#screen-select .selected-p1 .roster-badge.boss{left:auto;right:3px}
+#screen-select .prog-shop-short{font-size:clamp(9px,1vw,13px)!important;white-space:nowrap;color:#ffdd6e;border-color:#aa792a!important}
+.coin-inline{white-space:nowrap;color:#fff4bb;margin-left:.2em}
+#screen-title #btn-title-shop{color:#ffeaaa!important}
+.prog-dialog{border:1px solid #f3bd4e;border-radius:14px;background:radial-gradient(ellipse at 50% 0,#312831,#101624 55%);color:#e7edff;padding:clamp(10px,2vw,20px);max-width:96vw;max-height:94dvh;overflow:auto;box-shadow:0 0 50px #000d,0 0 12px #ffbd4644;font-family:inherit;touch-action:pan-y}
+.prog-dialog::backdrop{background:#04070cda;backdrop-filter:blur(5px)}
+.prog-dialog button{min-height:34px;cursor:pointer;font-weight:900;touch-action:manipulation}
+.prog-dialog button:disabled{opacity:.5;cursor:not-allowed}
+.prog-dialog [hidden]{display:none!important}
+.prog-dialog h2,.prog-dialog h3{margin:.15em 0;color:#ffdb80;line-height:1.1}
+.prog-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.prog-head h2{font-size:clamp(16px,2.5vw,26px)}
+.prog-eyebrow{font-weight:900;letter-spacing:.13em;font-size:10px;color:#9daeca}
+.prog-ledger{display:grid;gap:3px;color:#ffe6a2;font-size:clamp(11px,1.5vw,16px);font-weight:900;text-align:right}
+.prog-shop{width:min(960px,95vw)}
+.prog-status{color:#d3deef;font-size:clamp(11px,1.3vw,14px);line-height:1.35;margin:8px 0}
+.prog-trial-status{background:#1c1b33;border:1px solid #8474bc7a;border-radius:6px;color:#d8caff;font-size:clamp(10px,1.3vw,13px);padding:6px 8px;margin:4px 0 10px}
+.prog-shop-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:8px}
+.prog-shop-card{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:8px;padding:8px;border:1px solid #3e4a60;border-radius:8px;background:#121927}
+.prog-shop-card.locked{background:#0f131d;border-color:#6f5931}
+.prog-shop-card.trial-ready{border-color:#bba5ff}.prog-shop-card.boss-shop{border-color:#ff344b}
+.prog-shop-card img{width:64px;height:76px;object-fit:contain;border-radius:5px;background:#26303c}
+.prog-shop-card.locked img,.prog-locked-art:not(.revealed){filter:brightness(.04) grayscale(1) drop-shadow(0 0 2px #9cb2ca)}
+.prog-shop-card h3{font-size:clamp(11px,1.5vw,16px);overflow-wrap:anywhere;color:#eef2ff}
+.prog-shop-card p{margin:4px 0 7px;font-size:11px;line-height:1.25;color:#ccd5e6}
+.prog-shop-card button{font-size:11px!important;min-height:28px;white-space:normal!important}
+.prog-shop-card.owned button{color:#8effc3}
+.prog-dev{border-top:1px dashed #8591a8;margin-top:10px;padding-top:10px;display:flex;gap:8px}
+.prog-lock{width:min(410px,94vw);text-align:center}
+.prog-lock .prog-head{justify-content:space-between}
+.prog-locked-art{width:clamp(86px,24dvh,160px);height:clamp(86px,24dvh,160px);object-fit:contain;background:#242d3a;border-radius:9px;margin:6px auto}
+.prog-lock h2{font-size:clamp(18px,4vw,30px)}
+.prog-lock p{margin:6px 0;font-size:clamp(12px,1.6vw,15px);line-height:1.35}
+.prog-lock-actions{display:flex;flex-direction:column;gap:7px}
+.prog-unlock{text-align:center;width:min(450px,94vw);isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at center,#3a2430,#111621 70%);border:2px solid #ffd462}
+.prog-unlock h2{font-size:clamp(18px,3.8vw,31px);text-shadow:0 0 17px #ffaf2e;position:relative}
+.prog-unlock h3{font-size:clamp(16px,3vw,25px);position:relative;color:white}
+.prog-unlock p{margin:6px 0;color:#e9d7aa;font-size:13px;position:relative}
+.prog-unlock img{display:block;width:clamp(98px,29dvh,200px);height:clamp(98px,29dvh,200px);object-fit:contain;margin:6px auto;border:2px solid #ffe192;border-radius:16px;box-shadow:0 0 30px #ffb52f90;position:relative;background:#101522}
+.prog-unlock-ray{position:absolute;inset:-80%;z-index:-1;background:repeating-conic-gradient(from 15deg,transparent 0deg 20deg,#ffb32a20 21deg 26deg,transparent 27deg 45deg);animation:prog-unlock-spin 22s linear infinite}
+@keyframes prog-unlock-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.prog-unlock-ray{animation:none}}
+.prog-rewards{font-size:12px;line-height:1.2;font-weight:900;color:#ffe188;padding:6px;border:1px solid #aa792a;background:#302715;border-radius:6px;margin:4px 0 8px}
+#match-end-modal .modal-card{max-height:calc(100dvh - 18px);overflow:auto;touch-action:pan-y}
+#btn-double-coins{font-size:11px!important;padding:6px 9px!important}
+@media(max-height:470px) and (orientation:landscape){
+ #screen-select .roster-lock-icon{font-size:11px;top:29%}
+ #screen-select .fighter-locked .lock-name{padding:2px 1px 1px!important}
+ .roster-lock-hint{font-size:6.8px}
+ .roster-trial-label{font-size:7px}
+ #screen-select .prog-shop-short{font-size:9px!important;padding:3px 4px!important;min-height:22px}
+ .prog-dialog{padding:8px;max-height:96dvh}
+ .prog-head h2{font-size:16px}
+ .prog-status,.prog-trial-status{margin:3px 0;padding:4px}
+ .prog-shop-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ .prog-shop-card{grid-template-columns:48px minmax(0,1fr);gap:4px;padding:4px}
+ .prog-shop-card img{width:48px;height:64px}
+ .prog-shop-card p{font-size:9px;margin:2px 0 4px}
+ .prog-shop-card button{font-size:9px!important;min-height:24px}
+ .prog-lock img{width:84px;height:84px}
+ .prog-lock-actions{gap:3px}
+ .prog-unlock h2{font-size:20px}
+ .prog-unlock img{width:112px;height:112px}
+ #match-end-modal .modal-card{padding:6px 10px!important;max-height:calc(100dvh - 12px);max-width:min(550px,95vw)}
+ #match-end-modal .modal-portrait{width:56px;height:56px;margin-bottom:0}
+ #match-end-modal .modal-title{margin:2px 0;font-size:20px}
+ #match-end-modal .modal-score{margin:2px 0;font-size:16px}
+ #match-end-modal .modal-quote,#match-end-modal .modal-extra-stats{font-size:10px;margin:2px 0}
+ #match-end-modal .modal-actions{gap:4px}
+ #match-end-modal .modal-actions button{padding:4px 7px!important;font-size:10px!important}
+ .prog-rewards{font-size:10px;margin:2px 0 4px;padding:3px}
+}
+@media(max-width:600px) and (orientation:portrait){
+ .prog-shop-grid{grid-template-columns:1fr}
+ #screen-select .select-stage-wrap{flex-wrap:wrap}
+}
+/* The legacy universal margin reset must not anchor native dialogs in the top-left. */
+.prog-dialog{position:fixed;inset:0;margin:auto;height:fit-content;max-width:96vw}
+.prog-shop-card.locked{position:relative}
+.prog-shop-card.locked img{filter:brightness(.26) grayscale(1);background:#253143}
+.prog-shop-card.locked::before{content:"🔒";position:absolute;left:24px;top:36px;font-size:18px;z-index:1;text-shadow:0 1px 6px #000}
+.prog-locked-art:not(.revealed){filter:brightness(.28) grayscale(1);background:#253143}
+@media(max-height:470px) and (orientation:landscape){
+ .prog-shop-card.locked::before{left:18px;top:28px;font-size:13px}
+}
+@media(max-height:470px) and (orientation:landscape){
+ .prog-lock img{width:72px;height:72px;margin:4px auto}
+ .prog-lock h2{font-size:22px}
+ .prog-lock p{font-size:12px;margin:4px 0}
+ .prog-lock .prog-status{font-size:11px}
+ .prog-lock .prog-head button{min-height:26px}
+ .prog-lock-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+ .prog-lock-actions button{font-size:10px!important;min-height:30px;padding:5px!important;white-space:normal!important}
+ .prog-lock-actions #btn-lock-shop{grid-column:1/-1}
 }

@@ -6,7 +6,7 @@ export const STAGES = [
   {
     id: "iron_citadel",
     name: "THE IRON CITADEL",
-    subtitle: "THRONE OF LORD DOOM",
+    subtitle: "THRONE OF DOOMZILLA",
     bg: "assets/stages/bg_iron_citadel.webp",
     floorColor: "#141d1c",
     gridColor: "rgba(0, 255, 157, 0.22)",
