@@ -2295,3 +2295,109 @@ html { -webkit-text-size-adjust: 100% !important; text-size-adjust: 100% !import
 /* Display the whole close-up rather than cropping heads in wide shop tiles. */
 .prog-shop-card img{object-fit:contain;object-position:center;aspect-ratio:1.25}
 @media(max-height:470px) and (orientation:landscape){.prog-shop-card img{height:132px;aspect-ratio:auto}}
+
+/* PRIZE TOWERS · independent tower catalogue, original steel silhouettes */
+#screen-towers.active{display:flex;touch-action:pan-x}
+#screen-towers{padding:14px 20px 10px;gap:10px;background:radial-gradient(ellipse at 50% 12%,#273144 0,#131722 40%,#060810 83%);isolation:isolate}
+#screen-towers::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(transparent 50%,#060910),repeating-linear-gradient(115deg,transparent 0 115px,#cf514514 116px 117px,transparent 118px 186px)}
+.towers-header{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:center;flex:0 0 auto}
+.towers-header .btn-small{min-height:42px}
+.towers-heading>div{font-size:11px;color:#f8c980;font-weight:900;letter-spacing:.2em}
+.towers-heading h2{font-family:Impact,"Arial Black",sans-serif;font-size:clamp(38px,7vh,72px);letter-spacing:.12em;line-height:1.05;color:#fff1db;text-shadow:0 0 22px #b94831}
+.towers-heading p{font-size:clamp(11px,1.3vw,15px);color:#cdd5e6;line-height:1.25}
+.towers-balance{font-size:clamp(18px,2.5vw,30px);font-weight:900;color:#ffdb79;white-space:nowrap;text-shadow:0 0 12px #ca9b4b66}
+.towers-balance small{display:block;font-size:11px;color:#9ecbdd;letter-spacing:.04em}
+.tower-catalogue-nav{display:flex;align-items:center;justify-content:space-between;gap:9px;color:#bac9df;font-size:clamp(10px,1.2vw,13px);font-weight:800;letter-spacing:.07em;flex:0 0 auto}
+.tower-catalogue-nav .btn-small{font-size:18px;min-width:44px;min-height:34px;padding:4px}
+.tower-catalogue-nav b{color:#ffb97b;margin:0 7px}
+.towers-list{display:flex;gap:14px;align-items:stretch;flex:1;min-height:0;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;scrollbar-width:thin;scrollbar-color:#bb825d #131a25;padding:5px 8px 10px;touch-action:pan-x;overscroll-behavior-x:contain}
+.prize-tower-card{--tier-glow:#6dc5dd;--tier-dark:#1f4b5b;flex:0 0 clamp(184px,22vw,268px);min-width:0;display:flex;align-items:stretch;flex-direction:column;gap:6px;border:1px solid var(--tier-glow);border-radius:12px;padding:10px;position:relative;scroll-snap-align:start;text-align:center;overflow:hidden;background:linear-gradient(160deg,#263348,#111826 50%,#070b13);box-shadow:inset 0 1px 0 #b2c0cf44,inset 0 -15px 25px #07091090}
+.prize-tower-card.tier-2{--tier-glow:#dfb867;--tier-dark:#664829}
+.prize-tower-card.tier-3{--tier-glow:#e47276;--tier-dark:#632835}
+.prize-tower-card.boss-prize{--tier-glow:#ff4858;--tier-dark:#8e1c2f;background:radial-gradient(ellipse at center 5%,#5b1c28,#180e1c 50%,#070b13);box-shadow:0 0 16px #ff263a55,inset 0 0 24px #e92c4929}
+.prize-index{color:var(--tier-glow);font-size:12px;letter-spacing:.16em;font-weight:900;flex:0 0 auto}
+.prize-illustration{position:relative;display:flex;flex:1;min-height:0;justify-content:flex-end;flex-direction:column;align-items:center;isolation:isolate;padding:0 4px 3px}
+.prize-illustration::before{content:"";position:absolute;top:4%;left:0;right:0;bottom:6%;background:radial-gradient(ellipse at 50% 24%,var(--tier-dark),transparent 72%);z-index:-1}
+.prize-portrait-wrap{width:90%;flex:1;min-height:0;position:relative;display:grid;place-items:center;overflow:hidden;border:2px solid var(--tier-glow);border-radius:10px 10px 3px 3px;box-shadow:0 0 22px var(--tier-dark);background:#0e1927;z-index:2}
+.prize-portrait-wrap img{width:100%;height:100%;min-height:0;object-fit:contain;object-position:center;display:block}
+.prize-spire{height:12px;width:84%;background:linear-gradient(90deg,#151d29,#66717d,#151d29);clip-path:polygon(0 100%,10% 0,90% 0,100% 100%);flex-shrink:0}
+.prize-tower-stacks{display:flex;flex-direction:column;align-items:center;width:100%;gap:3px;flex:0 0 clamp(60px,16vh,120px);padding:3px 2px 1px}
+.prize-tower-stacks i{display:block;position:relative;width:calc(73% + var(--level)*4.5%);flex:1;background:repeating-linear-gradient(90deg,#151d28 0 9%,var(--tier-dark) 10% 13%,#69737d 14% 15%,#17212e 16% 22%);border:1px solid var(--tier-glow);border-left:4px solid #6b7580;border-right:4px solid #4f5965;box-shadow:inset 0 4px 5px #0009,0 0 6px var(--tier-dark)}
+.prize-tower-stacks i::after{content:"";position:absolute;top:35%;left:25%;right:25%;height:3px;background:repeating-linear-gradient(90deg,var(--tier-glow) 0 10%,transparent 11% 30%);opacity:.8}
+.prize-tower-card h3{font-size:clamp(14px,2vw,20px);font-weight:900;color:#f4f6fc;line-height:1.1;min-height:2.15em;display:flex;justify-content:center;align-items:center;text-shadow:0 1px 6px #000;overflow-wrap:anywhere}
+.prize-difficulty{color:#ffce56;font-size:19px;font-weight:900;white-space:nowrap}
+.prize-difficulty span{color:#536274}
+.prize-difficulty small{font-size:11px;color:#c2ccda;margin-left:3px;letter-spacing:.08em}
+.prize-owned{font-size:11px;font-weight:900;letter-spacing:.07em;color:#c4d2e6;min-height:14px}
+.prize-tower-card.owned .prize-owned{color:#6ef3a5}
+.prize-tower-card .climb-tower{width:100%;min-height:46px;white-space:nowrap;font-size:16px;margin:0}
+.prize-tower-card.owned .climb-tower{background:linear-gradient(#4eaac4,#23768c);border-color:#6ed0ed}
+.towers-footer{flex:0 0 auto;text-align:center;font-size:10px;letter-spacing:.05em;font-weight:900;color:#b0bfd2}
+#screen-select .fighter-locked img{filter:none!important;opacity:1!important}
+#screen-select.tower-select-mode .select-stage-wrap>label,#screen-select.tower-select-mode #stage-picker,#screen-select.tower-select-mode #slot-p2,#screen-select.tower-select-mode .vs-badge,#screen-select.tower-select-mode #btn-random-opponent{display:none!important}
+#screen-select.tower-select-mode #select-step-title{display:block!important;font-size:clamp(16px,2.5vw,24px);margin-top:2px}
+#screen-select.tower-select-mode .matchup-bar{grid-template-columns:minmax(0,1fr) auto;width:min(800px,100%);align-self:center;max-height:40dvh;min-height:90px!important;flex:1 1 0}
+#screen-select.tower-select-mode #slot-p1{max-width:100%;width:100%;min-height:0}
+#screen-select.tower-select-mode #slot-p1 img{width:clamp(70px,22dvh,190px);height:auto;max-height:30dvh;object-fit:contain}
+#screen-select.tower-select-mode #roster-grid{grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:clamp(60px,13vh,95px);width:min(900px,100%);max-height:44dvh;overflow-y:auto;touch-action:pan-y}
+#screen-select.tower-select-mode .vs-center{padding:5px;align-self:center}
+#screen-select.tower-select-mode .vs-actions{justify-content:center}
+#screen-select.tower-select-mode #btn-start-fight{min-width:110px;min-height:44px}
+#screen-select.tower-select-mode .select-keyboard-guide{display:none}
+#screen-tower .tower-rungs{border:0;background:none;justify-items:center;box-shadow:none;padding:8px 4px}
+#screen-tower .tower-rungs::before{left:15%;right:15%;top:-4px;background:linear-gradient(90deg,#262d39,#75808c,#262d39);clip-path:polygon(0 100%,9% 0,91% 0,100% 100%)}
+#screen-tower .tower-rung{width:var(--taper,100%);border-radius:1px;box-shadow:inset 0 0 8px #000a,0 3px 0 #311d23;border-left:5px solid #69707d;border-right:5px solid #4a5260}
+#screen-tower .tower-rung.prize-floor{border-color:#ffad5e;background:linear-gradient(90deg,#724b29,#201b25 75%);box-shadow:0 0 24px #fd984b80,inset 0 0 12px #ffb05d44}
+#screen-tower .tower-rung.prize-floor.boss{border-color:#ff364d;background:linear-gradient(90deg,#702534,#21101c 75%);box-shadow:0 0 28px #f0385280}
+#screen-tower .tower-rung.prize-floor img{filter:none!important}
+#screen-tower .tower-rung.cleared .rung-name{text-decoration:line-through;color:#9bbaa7}
+#screen-tower .tower-rung.cleared img{filter:brightness(.76) saturate(.7)}
+#screen-tower .tower-rung.cleared .rung-status{color:#72ef9e}
+#screen-tower .tower-rung.current{border-color:#ffd67d}
+#screen-tower .tower-rung.prize-floor.current{box-shadow:0 0 26px #ffca63ba}
+#screen-tower #tower-header-title{font-size:clamp(18px,3vw,34px)}
+#btn-lock-tower{color:#ffd67e;border:1px solid #b88e46}
+@media(max-height:470px) and (orientation:landscape){
+ #screen-towers{padding:5px 8px 3px;gap:3px}
+ .towers-heading>div{font-size:9px}
+ .towers-heading h2{font-size:32px}
+ .towers-heading p{font-size:11px}
+ .towers-header .btn-small{min-height:34px}
+ .towers-balance{font-size:21px}
+ .towers-balance small{font-size:9px}
+ .tower-catalogue-nav{font-size:10px}
+ .tower-catalogue-nav .btn-small{min-height:28px;min-width:36px;font-size:14px}
+ .towers-list{gap:7px;padding:3px 3px 5px}
+ .prize-tower-card{flex-basis:clamp(142px,23vw,186px);padding:5px;gap:3px;border-radius:8px}
+ .prize-index{font-size:10px}
+ .prize-tower-stacks{flex-basis:54px;gap:2px;padding:1px}
+ .prize-spire{height:6px}
+ .prize-tower-card h3{font-size:13px;min-height:2.05em}
+ .prize-difficulty{font-size:14px}.prize-difficulty small{font-size:10px}
+ .prize-owned{font-size:10px;min-height:12px}
+ .prize-tower-card .climb-tower{min-height:36px;font-size:13px;padding:4px}
+ .towers-footer{font-size:9px}
+ #screen-select.tower-select-mode #roster-grid{grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:63px;max-height:136px}
+ #screen-select.tower-select-mode .matchup-bar{max-height:33dvh;min-height:88px!important;width:min(600px,100%)}
+ #screen-select.tower-select-mode #slot-p1 img{width:80px;max-height:82px}
+ #screen-select.tower-select-mode #select-step-title{font-size:14px}
+ #screen-select.tower-select-mode #btn-start-fight{min-height:40px}
+ #screen-tower #tower-header-title{font-size:22px;letter-spacing:.04em}
+ #screen-tower .tower-rung{border-left-width:3px;border-right-width:3px}
+}
+@media(max-width:550px) and (orientation:portrait){.towers-list{gap:9px}.prize-tower-card{flex-basis:70vw}.tower-catalogue-nav span{font-size:8px}.tower-catalogue-nav b{margin:0 2px}}
+
+
+/* Larger mobile prize portrait and compact stacked facade. */
+@media(max-height:470px) and (orientation:landscape){
+ .prize-tower-stacks{flex-basis:34px;gap:1px}
+ .prize-tower-stacks i::after{height:2px;top:27%}
+ .prize-spire{height:4px}
+ .prize-portrait-wrap{width:94%}
+}
+#screen-title .title-buttons #btn-title-controls:last-child:nth-child(odd){grid-column:1/-1}
+#screen-select.tower-select-mode .select-title-wrap{gap:8px}
+#screen-select.tower-select-mode #select-step-title{margin-left:4px}
+#screen-select.tower-select-mode #slot-p1{flex-direction:row;justify-content:center;align-items:center;gap:20px}
+#screen-select.tower-select-mode #slot-p1 .slot-info{min-width:0;max-width:360px;flex:1}
+@media(max-height:470px) and (orientation:landscape){#screen-select.tower-select-mode .select-title-wrap{gap:4px}#screen-select.tower-select-mode #slot-p1{gap:8px}#screen-select.tower-select-mode #slot-p1 .slot-info{max-width:310px}}

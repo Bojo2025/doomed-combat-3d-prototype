@@ -8,7 +8,7 @@ import {KITS,FIGHTER_IDS} from "./combat_kits.js?v=combat-v10-final";
 import {icon,CONTROL_DESCS} from "./combat_icons.js?v=combat-v10-final";
 import { KombatEngine } from "./engine3d.js?v=combat-v10-final";
 import { sound } from "./audio.js?v=combat-v10-final";
-import {createProgression,BOSS_ID,COIN_PRICES,showRewardedAd,isProgressionDevMode} from "./progression.js?v=combat-v10-citadel";
+import {createProgression,BOSS_ID,COIN_PRICES,TOWER_IDS,getTower,showRewardedAd,isProgressionDevMode} from "./progression.js?v=combat-v10-towers";
 let progressStorage=null;try{progressStorage=window.localStorage;}catch(_){}
 const progression=createProgression(progressStorage);
 const $=id=>document.getElementById(id);
@@ -35,6 +35,7 @@ portraitReady.then(()=>{portraitBatchReady=true;});
 const screens = {
   title: document.getElementById("screen-title"),
   select: document.getElementById("screen-select"),
+  towers: document.getElementById("screen-towers"),
   tower: document.getElementById("screen-tower"),
   fight: document.getElementById("screen-fight"),
 };
@@ -46,6 +47,7 @@ const state = {
   p1Id: "ironwolf",
   p2Id: "prism_veil",
   stageId: "iron_citadel",
+  towerPrizeId: null,
   ladderQueue: [],
   ladderIndex: 0,
   towerStats: { totalTime: 0, maxCombo: 0, kos: 0 },
@@ -97,7 +99,17 @@ function showScreen(name) {
   });
   if (name === "fight") engine.resize();
   else { sound.playMenuMusic(); if (name === "title") renderRecordsBar(); }
-  if(name==="select"){ensurePlayableChoice();updateSelectPreview();renderRoster();}
+  if(name==="select"){
+    const towerPick=state.mode==="ladder";
+    screens.select.classList.toggle("tower-select-mode",towerPick);
+    $("btn-select-back").textContent=towerPick?"← TOWERS":"← TITLE";
+    $("btn-start-fight").textContent=towerPick?"CLIMB →":"FIGHT!";
+    if(!towerPick){
+      $("select-mode-label").textContent=state.mode==="survival"?"SURVIVAL • 5/10/15/20/30 WIN BONUSES":state.mode==="training"?"TRAINING MODE":"VERSUS";
+      $("btn-random-opponent").classList.toggle("hidden",state.mode==="survival");
+    }
+    ensurePlayableChoice();updateSelectPreview();renderRoster();
+  }
   refreshProgressionCounters();
 }
 
@@ -136,12 +148,12 @@ function renderFactionTabs() {
 
 const rosterGridEl = document.getElementById("roster-grid");
 function canSelectP1(id){
- return FIGHTER_IDS.includes(id)&&progression.available(id,state.mode)&&
-  (id!==BOSS_ID||["versus","training"].includes(state.mode));
+ return FIGHTER_IDS.includes(id)&&(state.mode==="ladder"?progression.isUnlocked(id):progression.available(id,state.mode))&&
+  (id!==BOSS_ID||["versus","training","ladder"].includes(state.mode));
 }
 function ensurePlayableChoice(){
  if(!canSelectP1(state.p1Id))state.p1Id=FIGHTER_IDS.find(id=>canSelectP1(id))||"ironwolf";
- if(state.mode==="boss")state.p2Id=BOSS_ID;
+
 }
 function refreshProgressionCounters(){
  const v=progression.snapshot();
@@ -156,6 +168,7 @@ function refreshProgressionUI(){
  refreshProgressionCounters();
  if(screens.select.classList.contains("active")){ensurePlayableChoice();updateSelectPreview();renderRoster();}
  if($("unlock-shop")?.open)renderShop();
+ if(screens.towers.classList.contains("active"))renderTowers();
 }
 const shopDialog=$("unlock-shop"),lockDialog=$("fighter-lock-dialog"),unlockDialog=$("new-fighter-unlocked");
 function showDialog(dialog){if(!dialog.open)dialog.showModal();}
@@ -213,7 +226,8 @@ function openLockDetails(id,reason=""){
  $("fighter-lock-img").classList.toggle("revealed",own||ticket);
  $("fighter-lock-name").textContent=f.name;$("fighter-lock-role").textContent=shopRole(f);
  $("btn-lock-shop").hidden=shopDialog.open;
- $("fighter-lock-hint").textContent=own?"OWNED ✓":id===BOSS_ID?hint.full:"";
+ $("fighter-lock-hint").textContent=own?"OWNED ✓":id===BOSS_ID?hint.full:"Win this fighter’s Tower or buy with coins.";
+ $("btn-lock-tower").hidden=own;
  $("fighter-lock-status").textContent=reason||("◆ "+coinLabel(v.coins)+(ticket?" • TRIAL READY":""));
  const buy=$("btn-lock-buy"),trial=$("btn-lock-trial");
  buy.hidden=own||id===BOSS_ID;buy.disabled=own||id===BOSS_ID||v.coins<COIN_PRICES[id];buy.textContent=buy.hidden?"OWNED ✓":buyLabel(id,v.coins);
@@ -222,6 +236,7 @@ function openLockDetails(id,reason=""){
  showDialog(lockDialog);
 }
 $("btn-lock-close").addEventListener("click",()=>lockDialog.close());
+$("btn-lock-tower").addEventListener("click",()=>{const id=lockFighterId;lockDialog.close();if(shopDialog.open)shopDialog.close();openTowers(id);});
 $("btn-lock-shop").addEventListener("click",()=>{lockDialog.close();openShop();});
 $("btn-lock-cpu").addEventListener("click",()=>{if($("btn-lock-cpu").hidden)return;state.p2Id=lockFighterId;lockDialog.close();updateSelectPreview();renderRoster();});
 function selectNewlyAvailable(id){
@@ -275,7 +290,11 @@ refreshProgressionCounters();
 
 function renderRoster() {
   rosterGridEl.innerHTML = "";
-  const list = ALL_FIGHTERS.filter(f=>FIGHTER_IDS.includes(f.id)&&(state.activeFaction==="ALL"||f.faction===state.activeFaction));
+  const all = ALL_FIGHTERS.filter(f=>FIGHTER_IDS.includes(f.id)&&(state.activeFaction==="ALL"||f.faction===state.activeFaction));
+  const rank=new Map(TOWER_IDS.map((id,i)=>[id,i]));
+  const owned=all.filter(f=>progression.isUnlocked(f.id));
+  const locked=all.filter(f=>!progression.isUnlocked(f.id)).sort((a,b)=>(rank.get(a.id)??999)-(rank.get(b.id)??999));
+  const list=state.mode==="ladder"?owned:[...owned,...locked];
 
   list.forEach((fighter) => {
     const card = document.createElement("div");
@@ -285,7 +304,7 @@ function renderRoster() {
       (locked?" fighter-locked":ticket?" fighter-trial":"") +
       (fighter.isBoss ? " boss-tile" : "") +
       (fighter.id === state.p1Id ? " selected-p1" : "") +
-      (fighter.id === state.p2Id ? " selected-p2" : "");
+      (state.mode!=="ladder"&&fighter.id === state.p2Id ? " selected-p2" : "");
     card.dataset.id = fighter.id; card.tabIndex=0; card.setAttribute("role","button"); card.setAttribute("aria-label",fighter.name+(locked?" — locked. "+hint.full:ticket?" — trial ready":"")); card.title=fighter.name+" • "+(ticket?"ONE-MATCH TRIAL":hint.full); card.addEventListener("keydown",ev=>{if(ev.key==="Enter"||ev.key===" "){ev.preventDefault();card.click();}});
 
     if (fighter.id === state.p1Id) {
@@ -293,7 +312,7 @@ function renderRoster() {
       b.className = "roster-badge"; b.textContent = "P1";
       card.appendChild(b);
     }
-    if (fighter.id === state.p2Id) {
+    if (state.mode!=="ladder" && fighter.id === state.p2Id) {
       const b = document.createElement("span");
       b.className = "roster-badge p2"; b.textContent = "P2";
       card.appendChild(b);
@@ -317,7 +336,7 @@ function renderRoster() {
     if(locked){
       nm.classList.add("lock-name");
       const lock=document.createElement("span");lock.className="roster-lock-icon";lock.setAttribute("aria-hidden","true");lock.textContent="🔒";card.appendChild(lock);
-      const tip=document.createElement("small");tip.className="roster-lock-hint";tip.textContent=hint.short;nm.appendChild(tip);
+      const tip=document.createElement("small");tip.className="roster-lock-hint";tip.textContent="WIN TOWER";nm.appendChild(tip);
     }else if(ticket){
       const mark=document.createElement("span");mark.className="roster-trial-label"; mark.textContent="TRIAL";card.appendChild(mark);
     }
@@ -378,7 +397,7 @@ function updateSelectPreview() {
   if (state.mode === "boss") {
     stepEl.textContent = "PICK YOUR CHAMPION TO FACE DOOMZILLA";
   } else if (state.mode === "ladder") {
-    stepEl.textContent = "PICK YOUR FIGHTER FOR THE 6-MATCH LADDER";
+    stepEl.textContent = "CHOOSE YOUR FIGHTER";
   } else {
     stepEl.textContent = state.activeSlot === 1 ? "STEP 1: PICK YOUR FIGHTER" : "STEP 2: PICK OPPONENT OR RANDOM";
   }
@@ -409,6 +428,7 @@ document.getElementById("btn-random-opponent").addEventListener("click", () => {
 // MODE NAVIGATION
 // ============================================================================
 async function openSelect(mode) {
+  if(mode==="boss"||(mode==="ladder"&&!getTower(state.towerPrizeId))){openTowers(mode==="boss"?BOSS_ID:null);return;}
   const request=++selectRequest;
   sound.unlock();
   state.mode = mode;
@@ -419,19 +439,14 @@ async function openSelect(mode) {
   const labelEl = document.getElementById("select-mode-label");
   const randBtn = document.getElementById("btn-random-opponent");
 
-  if (mode === "boss") {
-    labelEl.textContent = "DOOMZILLA CHALLENGE";
-    state.p2Id = "lord_doom";
-    state.stageId = "iron_citadel";
-    randBtn.classList.add("hidden");
-  } else if (mode === "ladder") {
-    labelEl.textContent = "IRON CITADEL (6 FLOORS)";
-    const shuffled = [...HEROES].filter((h) => h.id !== state.p1Id && h.id!=="lord_doom").sort(() => Math.random() - 0.5);
-    state.ladderQueue = [...shuffled.slice(0, 5).map((h) => h.id), "lord_doom"];
-    state.ladderIndex = 0;
-    state.towerStats = { totalTime: 0, maxCombo: 0, kos: 0 };
-    state.towerWonRungs = new Set();
-    state.p2Id = state.ladderQueue[0];
+  const towerPick=mode==="ladder";
+  screens.select.classList.toggle("tower-select-mode",towerPick);
+  $("btn-select-back").textContent=towerPick?"← TOWERS":"← TITLE";
+  $("btn-start-fight").textContent=towerPick?"CLIMB →":"FIGHT!";
+  if (towerPick) {
+    const t=getTower(state.towerPrizeId);
+    labelEl.textContent="WIN: "+FIGHTER_BY_ID[t.id].name+" • "+t.floors+" FIGHTS";
+    state.p2Id=t.id;
     randBtn.classList.add("hidden");
   } else if (mode === "survival") {
     labelEl.textContent = "SURVIVAL • 5/10/15/20/30 WIN BONUSES";
@@ -458,31 +473,64 @@ async function openSelect(mode) {
   if(request===selectRequest) showScreen("select");
 }
 
-document.getElementById("btn-select-back").addEventListener("click", () => showScreen("title"));
+document.getElementById("btn-select-back").addEventListener("click", () => state.mode==="ladder"?openTowers(state.towerPrizeId):showScreen("title"));
 
+function renderTowers(){
+ const list=$("towers-list"),scroll=list.scrollLeft;list.replaceChildren();
+ for(const id of TOWER_IDS){
+  const t=getTower(id),f=FIGHTER_BY_ID[id],own=progression.isUnlocked(id),boss=id===BOSS_ID;
+  const card=document.createElement("article");card.className="prize-tower-card tier-"+t.stars+(boss?" boss-prize":"")+(own?" owned":"");card.dataset.towerId=id;
+  card.innerHTML='<div class="prize-index">'+(boss?'FINAL BOSS':('TOWER '+String(t.order+1).padStart(2,"0")))+'</div><div class="prize-illustration" aria-hidden="true"><div class="prize-portrait-wrap"><img src="'+portraitUrl(f)+'" alt=""></div><div class="prize-spire"></div><div class="prize-tower-stacks">'+Array.from({length:t.floors},(_,i)=>'<i style="--level:'+i+'"></i>').join("")+'</div></div><h3>'+(boss?'DOOMZILLA CHALLENGE':'WIN: '+f.name)+'</h3><div class="prize-difficulty" aria-label="'+t.stars+' out of 3 difficulty stars">'+'★'.repeat(t.stars)+'<span>'+'★'.repeat(3-t.stars)+'</span> <small>'+t.floors+' FIGHTS</small></div><div class="prize-owned">'+(own?'UNLOCKED ✓':'🔒 PRIZE FIGHTER')+'</div><button type="button" class="btn-fight climb-tower">'+(own?'REPLAY':'CLIMB')+' →</button>';
+  card.querySelector("button").addEventListener("click",()=>{state.towerPrizeId=id;openSelect("ladder");});
+  list.appendChild(card);
+ }
+ list.scrollLeft=scroll;
+}
+function openTowers(focusId=null){
+ sound.unlock();selectRequest++;renderTowers();showScreen("towers");
+ if(focusId&&getTower(focusId)){const card=$("towers-list").querySelector('[data-tower-id="'+focusId+'"]');if(card)card.scrollIntoView({block:"nearest",inline:"center"});}
+ else $("towers-list").scrollLeft=0;
+}
+$("btn-towers-back").addEventListener("click",()=>showScreen("title"));
+for(const [id,d] of [["btn-towers-left",-1],["btn-towers-right",1]])$(id).addEventListener("click",()=>{$("towers-list").scrollBy({left:d*($("towers-list").clientWidth*.8),behavior:"smooth"});});
+$("towers-list").addEventListener("wheel",e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){e.preventDefault();e.currentTarget.scrollLeft+=e.deltaY;}},{passive:false});
+function resetTowerRun(newQueue=false){
+ const t=getTower(state.towerPrizeId);if(!t)return false;
+ if(newQueue){
+  const pool=FIGHTER_IDS.filter(id=>id!==state.p1Id&&id!==t.id&&id!==BOSS_ID);
+  for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]];}
+  state.ladderQueue=[...pool.slice(0,t.floors-1),t.id];
+ }
+ state.ladderIndex=0;state.towerStats={totalTime:0,maxCombo:0,kos:0};state.towerWonRungs=new Set();state.p2Id=state.ladderQueue[0];state.stageId="iron_citadel";
+ return true;
+}
 function renderTowerScreen() {
   const p1=FIGHTER_BY_ID[state.p1Id]||FIGHTER_BY_ID.ironwolf;
   const floor=state.ladderIndex+1;
-  $("tower-progress-badge").textContent="FLOOR "+floor+" / 6";
-  $("tower-player-card").innerHTML='<img src="'+portraitUrl(p1)+'" alt="'+p1.name+'"><div class="citadel-kicker">CHALLENGER</div><strong>'+p1.name+'</strong><span>'+shopRole(p1)+'</span><div class="citadel-earn">CLEAR BONUS<br><b>+500 ◆</b></div><span>'+state.towerWonRungs.size+' OF 6 DEFEATED</span>';
-  const rungs=$("tower-rungs");rungs.replaceChildren();
+  const total=state.ladderQueue.length,prize=FIGHTER_BY_ID[state.towerPrizeId];
+  $("tower-progress-badge").textContent="FLOOR "+floor+" / "+total;
+  $("tower-prize-label").textContent="WIN: "+prize.name+" • +500 ◆ BONUS";
+  $("tower-header-title").textContent=prize.id===BOSS_ID?"DOOMZILLA CHALLENGE":prize.name+" TOWER";
+  $("tower-player-card").innerHTML='<img src="'+portraitUrl(p1)+'" alt="'+p1.name+'"><div class="citadel-kicker">CHALLENGER</div><strong>'+p1.name+'</strong><span>'+shopRole(p1)+'</span><div class="citadel-earn">CLEAR BONUS<br><b>+500 ◆</b></div><span>'+state.towerWonRungs.size+' OF '+total+' DEFEATED</span>';
+  const rungs=$("tower-rungs");rungs.replaceChildren();rungs.style.gridTemplateRows="repeat("+total+",minmax(0,1fr))";
   [...state.ladderQueue].reverse().forEach((fid,rev)=>{
     const idx=state.ladderQueue.length-1-rev,opp=FIGHTER_BY_ID[fid]||PROTOTYPE_FALLBACK;
-    const cleared=state.towerWonRungs.has(idx),current=idx===state.ladderIndex;
-    const div=document.createElement("div");div.className="tower-rung"+(cleared?" cleared":"")+(current?" current":"")+(opp.isBoss?" boss":"");
-    div.dataset.floor=idx+1;
-    div.innerHTML='<span class="citadel-floor">'+String(idx+1).padStart(2,"0")+'</span><img src="'+portraitUrl(opp)+'" alt="'+opp.name+'"><div class="rung-meta"><div class="rung-name">'+opp.name+'</div><div class="rung-status">'+(cleared?"✓ DEFEATED":current?"▶ NEXT FIGHT":"UPCOMING")+'</div></div>'+(opp.isBoss?'<span class="citadel-boss-tag">BOSS</span>':'');
+    const cleared=state.towerWonRungs.has(idx),current=idx===state.ladderIndex,prizeFloor=idx===total-1;
+    const div=document.createElement("div");div.className="tower-rung"+(cleared?" cleared":"")+(current?" current":"")+(opp.isBoss?" boss":"")+(prizeFloor?" prize-floor":"");
+    div.dataset.floor=idx+1;div.style.setProperty("--taper",(100-idx*3)+"%");
+    div.innerHTML='<span class="citadel-floor">'+String(idx+1).padStart(2,"0")+'</span><img src="'+portraitUrl(opp)+'" alt="'+opp.name+'"><div class="rung-meta"><div class="rung-name">'+opp.name+'</div><div class="rung-status">'+(cleared?"✓ DEFEATED":current?"▶ NEXT FIGHT":"UPCOMING")+'</div></div>'+(prizeFloor?'<span class="citadel-boss-tag">'+(opp.isBoss?"BOSS":"PRIZE")+'</span>':'');
     if(current){const marker=document.createElement("div");marker.className="citadel-marker"+(idx>0?" climb":"");marker.innerHTML='<img src="'+portraitUrl(p1)+'" alt="Your fighter"><span>YOU</span>';div.appendChild(marker);}
     rungs.appendChild(div);
   });
   showScreen("tower");
   if(rungs.children.length>1){const step=Math.abs(rungs.children[1].offsetTop-rungs.children[0].offsetTop);rungs.style.setProperty("--floor-rise",step+"px");}
 }
-document.getElementById("btn-tower-back").addEventListener("click", () => showScreen("select"));
+document.getElementById("btn-tower-back").addEventListener("click", () => openTowers(state.towerPrizeId));
 document.getElementById("btn-tower-fight").addEventListener("click", launchCurrentFight);
 
 function launchCurrentFight() {
   if(launchPending)return;
+  if(state.mode==="ladder"&&(!getTower(state.towerPrizeId)||!state.ladderQueue.length||state.p2Id!==state.ladderQueue[state.ladderIndex]))return;
   if(!canSelectP1(state.p1Id)){
     const expired=state.p1Id;
     state.activeSlot=1;ensurePlayableChoice();showScreen("select");
@@ -494,6 +542,7 @@ function launchCurrentFight() {
   activeMatch={id:nextMatchId(),mode:state.mode,trial:isTrial,finished:false};lastReward=null;
   launchPending=true;
   $("btn-pause-restart").classList.toggle("hidden",isTrial);
+  $("btn-pause-select").textContent=state.mode==="ladder"?"TOWERS":"CHARACTER SELECT";
   $("btn-rematch").classList.toggle("hidden",isTrial);
   $("btn-double-coins").classList.add("hidden");
   $("modal-rewards").classList.add("hidden");
@@ -537,13 +586,7 @@ function launchCurrentFight() {
 
 document.getElementById("btn-start-fight").addEventListener("click", () => {
   if (state.mode === "ladder") {
-    const shuffled = [...HEROES].filter((h) => h.id !== state.p1Id && h.id!=="lord_doom").sort(() => Math.random() - 0.5);
-    state.ladderQueue = [...shuffled.slice(0, 5).map((h) => h.id), "lord_doom"];
-    state.ladderIndex = 0;
-    state.towerStats = { totalTime: 0, maxCombo: 0, kos: 0 };
-    state.towerWonRungs = new Set();
-    state.p2Id = state.ladderQueue[0];
-    renderTowerScreen();
+    if(resetTowerRun(true))renderTowerScreen();
   } else {
     launchCurrentFight();
   }
@@ -630,7 +673,7 @@ function showMatchEnd(res) {
   saveRecords(rec);
 
   const isGrandChamp = state.mode === "ladder" && res.winnerSide === 1 && state.ladderIndex + 1 >= state.ladderQueue.length && state.towerWonRungs.size === state.ladderQueue.length;
-  lastReward=progression.awardMatch(res,{id:activeMatch.id,mode:activeMatch.mode,ladderCleared:isGrandChamp,survivalStreak:state.survivalStreak});
+  lastReward=progression.awardMatch(res,{id:activeMatch.id,mode:activeMatch.mode,ladderCleared:isGrandChamp,towerPrizeId:state.towerPrizeId,opponentId:state.p2Id,survivalStreak:state.survivalStreak});
   const coinText=$("modal-rewards"),doubleBtn=$("btn-double-coins");
   coinText.classList.toggle("hidden",!lastReward.ok);
   doubleBtn.classList.toggle("hidden",!lastReward.ok);doubleBtn.disabled=false;doubleBtn.textContent="WATCH AD • 2× COINS";
@@ -639,7 +682,7 @@ function showMatchEnd(res) {
   refreshProgressionCounters();
   document.getElementById("modal-title").textContent = isGrandChamp ? ("GRAND CHAMPION: " + winner.name + "!") : (winner.name + " WINS!");
   document.getElementById("modal-subtitle").textContent =
-    isGrandChamp ? "IRON CITADEL CONQUERED! • +500 ◆ CLEAR BONUS"
+    isGrandChamp ? "TOWER CONQUERED! • +500 ◆ CLEAR BONUS" : state.mode==="ladder"&&res.winnerSide!==1?"TOWER LOST • RESTART FROM FLOOR 1"
     : (res.winnerSide === 1 && res.wasBoss ? "DOOMZILLA DEFEATED!"
     : (state.mode === "survival" && res.winnerSide === 1 ? ("SURVIVAL STREAK: " + state.survivalStreak + " (+35% HP)") : "COMBAT COMPLETE"));
   document.getElementById("modal-quote").textContent = '"' + prof.quote + '"';
@@ -663,8 +706,11 @@ function showMatchEnd(res) {
   const survBtn = document.getElementById("btn-next-survival");
   survBtn.classList.toggle("hidden", !(state.mode === "survival" && res.winnerSide === 1));
   $("btn-rematch").classList.toggle("hidden",!!activeMatch.trial||isGrandChamp||hasNextLadder||(state.mode==="survival"&&res.winnerSide===1));
+  $("btn-rematch").textContent=state.mode==="ladder"?"RESTART TOWER":"REMATCH";
+  $("btn-back-select").textContent=state.mode==="ladder"?"TOWERS":"CHARACTER SELECT";
   modal.classList.remove("hidden");
-  if(lastReward.ok&&lastReward.unlocked.length)announceUnlocks(lastReward.unlocked,"The final boss is now yours.");
+  if(lastReward.ok&&lastReward.unlocked.length)announceUnlocks(lastReward.unlocked,"Tower conquered. This fighter is yours!");
+  if(state.mode==="ladder"&&res.winnerSide!==1)resetTowerRun(false);
 }
 $("btn-double-coins").addEventListener("click",async()=>{
  const receipt=lastReward,btn=$("btn-double-coins");if(!receipt?.ok||btn.disabled||btn.hidden)return;
@@ -681,7 +727,7 @@ $("btn-double-coins").addEventListener("click",async()=>{
  }
 });
 
-document.getElementById("btn-rematch").addEventListener("click",()=>{if(!$("btn-rematch").classList.contains("hidden")&&!activeMatch?.trial)launchCurrentFight();});
+document.getElementById("btn-rematch").addEventListener("click",()=>{if($("btn-rematch").classList.contains("hidden")||activeMatch?.trial)return;if(state.mode==="ladder"){$("match-end-modal").classList.add("hidden");engine.stop();renderTowerScreen();}else launchCurrentFight();});
 document.getElementById("btn-next-ladder").addEventListener("click", () => {
   if($("btn-next-ladder").classList.contains("hidden")||$("match-end-modal").classList.contains("hidden"))return;
   $("btn-next-ladder").classList.add("hidden");
@@ -704,7 +750,7 @@ document.getElementById("btn-next-survival").addEventListener("click", () => {
 document.getElementById("btn-back-select").addEventListener("click", () => {
   engine.stop();
   document.getElementById("match-end-modal").classList.add("hidden");
-  showScreen("select");
+  if(state.mode==="ladder")openTowers(state.towerPrizeId);else showScreen("select");
 });
 function clearPauseInput(){
   keysDown.clear();engine.setJoystick(0,0);engine.setBlock(false);
@@ -752,7 +798,7 @@ document.getElementById("btn-pause-touch").addEventListener("click",e=>{
 document.getElementById("btn-movelist-close").addEventListener("click", openPauseMenu);
 document.getElementById("btn-pause-restart").addEventListener("click",()=>{if(!activeMatch?.trial)launchCurrentFight();});
 document.getElementById("btn-pause-select").addEventListener("click", () => {
-  closePauseMenu(); engine.stop(); showScreen("select");
+  closePauseMenu(); engine.stop(); state.mode==="ladder"?openTowers(state.towerPrizeId):showScreen("select");
 });
 document.getElementById("btn-pause-title").addEventListener("click", () => {
   closePauseMenu(); engine.stop(); showScreen("title");
@@ -1057,4 +1103,5 @@ document.getElementById("btn-realism-versus").addEventListener("click",()=>{
 });
 for(const btn of document.querySelectorAll('[data-realism-move]'))btn.addEventListener("click",()=>engine.queueAttack(btn.dataset.realismMove));
 
-for(const [id,mode] of [["btn-arcade-v9","ladder"],["btn-boss-v9","boss"],["btn-survival-v9","survival"]])document.getElementById(id)?.addEventListener("click",()=>openSelect(mode));
+$("btn-arcade-v9").addEventListener("click",()=>openTowers());
+$("btn-survival-v9").addEventListener("click",()=>openSelect("survival"));

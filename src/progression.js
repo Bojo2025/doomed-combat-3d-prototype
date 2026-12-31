@@ -5,7 +5,13 @@ export const STARTER_IDS=Object.freeze(["web_slinger","ironwolf","vanguard_prime
 export const SHOP_IDS=Object.freeze(["apex_vector","cragtitan","skywarden","nightviper","iron_phantom","red_titan","phase_wraith","sol_apex","onyx_fang","crag_warden","abyssal_king","optic_blaze","cobalt_brute","mirage_shift","void_jumper","ace_spark","flux_lord","mind_sovereign","crimson_hex"]);
 const priceList=[800,825,850,875,900,925,950,975,1000,1025,1050,1075,1100,1150,1200,1250,1350,1450,1600];
 export const COIN_PRICES=Object.freeze(Object.fromEntries(SHOP_IDS.map((id,i)=>[id,priceList[i]])));
-export const ARCADE_BONUS=500;
+export const TOWER_BONUS=500;
+export const TOWER_IDS=Object.freeze([...SHOP_IDS,BOSS_ID]);
+export function getTower(id){
+ const order=TOWER_IDS.indexOf(id);if(order<0)return null;
+ const stars=order<7?1:order<14?2:3;
+ return {id,order,stars,floors:stars+3};
+}
 export const SURVIVAL_BONUSES=Object.freeze({5:100,10:200,15:300,20:400,30:600});
 export const COIN_REWARDS=Object.freeze({win:100,loss:50,perfect:15,super:25});
 export const ALL_IDS=Object.freeze([...STARTER_IDS,...SHOP_IDS,BOSS_ID]);
@@ -37,8 +43,8 @@ export function createProgression(storage){
   available:(id,mode)=>unlocked(id)||canTrial(id,mode), canTrial,
   hint(id){
    if(unlocked(id))return {short:"UNLOCKED",full:"Already unlocked."};
-   if(id===BOSS_ID)return {short:"BEAT CHALLENGE",full:"Beat the DoomZilla Challenge to unlock."};
-   return {short:"◆"+COIN_PRICES[id],full:"Buy for ◆"+COIN_PRICES[id],price:COIN_PRICES[id]};
+   if(id===BOSS_ID)return {short:"WIN TOWER",full:"Beat the DoomZilla Challenge to unlock."};
+   return {short:"WIN TOWER",full:"Win this fighter’s Tower or buy for ◆"+COIN_PRICES[id],price:COIN_PRICES[id]};
   },
   buy(id){
    if(!purchasable.has(id))return {ok:false,reason:"DoomZilla is challenge-only."};
@@ -55,21 +61,21 @@ export function createProgression(storage){
    if(!canTrial(id,mode))return false;
    p.trial=null;save();return true;
   },
-  awardMatch(res,{id,mode,ladderCleared=false,survivalStreak=0}={}){
-   if(mode==="training"||!["versus","quick","ladder","survival","boss"].includes(mode)||typeof id!=="string"||!id||id.length>120||p.receipts.some(r=>r.id===id))return {ok:false,amount:0,unlocked:[]};
+  awardMatch(res,{id,mode,ladderCleared=false,towerPrizeId=null,opponentId=null,survivalStreak=0}={}){
+   if(mode==="training"||!["versus","quick","ladder","survival"].includes(mode)||typeof id!=="string"||!id||id.length>120||p.receipts.some(r=>r.id===id))return {ok:false,amount:0,unlocked:[]};
    const won=res?.winnerSide===1;
    const perfect=limit(res?.perfectRounds,2);
    const superFinish=won&&res?.superFinish===true;
    const baseAmount=(won?COIN_REWARDS.win:COIN_REWARDS.loss)+perfect*COIN_REWARDS.perfect+(superFinish?COIN_REWARDS.super:0);
-   // Bonuses are earned on each completed climb or exact streak milestone, not
-   // permanent fighter grants. The match receipt prevents duplicate awards.
-   const bonus=won?(mode==="ladder"&&ladderCleared?ARCADE_BONUS:mode==="survival"?SURVIVAL_BONUSES[survivalStreak]||0:0):0;
+   // A completed Tower awards its specific prize only after the final opponent
+   // is the advertised prize. Survival never grants fighters.
+   const towerClear=won&&mode==="ladder"&&ladderCleared&&getTower(towerPrizeId)&&towerPrizeId===opponentId&&(towerPrizeId!==BOSS_ID||res?.wasBoss===true);
+   const bonus=won?(towerClear?TOWER_BONUS:mode==="survival"?SURVIVAL_BONUSES[survivalStreak]||0:0):0;
    const amount=baseAmount+bonus;
    const freshUnlocks=[];p.coins=limit(p.coins+amount);
    p.receipts.push({id,amount,doubled:false});p.receipts=p.receipts.slice(-64);
-   if(won&&mode==="ladder"&&ladderCleared)p.arcadeClears++;
+   if(towerClear){p.arcadeClears++;unlock(towerPrizeId,freshUnlocks);}
    if(won&&mode==="survival"&&bonus&&!p.milestones.includes(survivalStreak))p.milestones.push(survivalStreak);
-   if(won&&mode==="boss"&&res?.wasBoss===true)unlock(BOSS_ID,freshUnlocks);
    save();return {ok:true,id,amount,baseAmount,bonus,perfect,superFinish,unlocked:freshUnlocks,coins:p.coins};
   },
   doubleCoins(id){
