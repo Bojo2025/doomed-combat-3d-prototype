@@ -2116,42 +2116,6 @@ html { -webkit-text-size-adjust: 100% !important; text-size-adjust: 100% !import
 #match-end-modal .prog-rewards{white-space:nowrap;overflow-wrap:normal;word-break:normal;font-size:clamp(8px,1.35vw,12px);letter-spacing:0}
 
 @media(max-height:470px) and (orientation:landscape){
-  /* Four 56px columns fit short landscape screens without covering the centre. */
-  #touch-overlay .right-controls-grid{
-    grid-template-columns:repeat(4,minmax(56px,1fr))!important;
-    grid-template-rows:repeat(3,minmax(56px,1fr))!important;
-    width:236px!important;gap:4px!important;
-    right:max(6px,env(safe-area-inset-right))!important;
-    bottom:max(6px,env(safe-area-inset-bottom))!important;
-  }
-  #touch-overlay .right-controls-grid .attack-zone,
-  #touch-overlay .right-controls-grid .action-pill{
-    min-width:56px!important;min-height:56px!important;height:56px!important;
-    background:rgba(13,23,39,.42)!important;opacity:.91;
-  }
-  #touch-overlay .right-controls-grid button svg{max-width:30px;max-height:30px}
-  /* Keep the pressed state visual without shrinking its hit area. */
-  #touch-overlay .right-controls-grid .pressed{transform:none!important;filter:brightness(1.45)}
-  #touch-overlay .left-controls-stack{left:max(8px,env(safe-area-inset-left))!important;bottom:max(8px,env(safe-area-inset-bottom))!important}
-  #touch-overlay .joystick-base{width:96px!important;height:96px!important}
-  #touch-overlay .joystick-knob{width:38px;height:38px;margin-left:-19px;margin-top:-19px}
-  /* Put the timer and utility controls in a single shallow lane. */
-  #screen-fight{--hud-height:64px}
-  #fight-hud .hud-center{flex-direction:row;gap:6px;padding:3px}
-  #fight-hud .hud-center-top{flex-direction:column;align-items:center;gap:1px;min-width:36px}
-  #fight-hud .hud-mini-actions{gap:3px!important}
-  #fight-hud .hud-mini-actions .mini-btn,
-  #fight-hud .hud-mini-actions .mini-btn.icon-btn{
-    width:56px!important;height:56px!important;min-width:56px!important;min-height:56px!important;padding:0!important;
-  }
-  #fight-hud .hud-mini-actions .mini-btn svg{width:20px;height:20px}
-  #btn-hud-moves{font-size:10px}
-  #arena-banner.v3-combo-banner{top:calc(max(3px,env(safe-area-inset-top)) + var(--hud-height) + 8px)!important}
-  #training-bar .tr-btn{min-width:56px;min-height:56px}
-  #screen-title .title-content.v110-home{gap:3px;padding:4px 12px!important;max-height:100%}
-  #screen-title .title-buttons{gap:4px!important}
-  #screen-title .title-buttons button{min-height:40px!important;height:40px!important;padding:5px 6px!important;font-size:11px!important}
-  #screen-title .game-logo{font-size:clamp(27px,8.3dvh,36px)!important}
   #match-end-modal .modal-card{width:min(620px,calc(100vw - 24px));max-width:none}
   #match-end-modal .prog-rewards{font-size:clamp(9px,1.4vw,12px);padding:5px}
 }
@@ -2254,9 +2218,7 @@ html { -webkit-text-size-adjust: 100% !important; text-size-adjust: 100% !import
 @keyframes citadel-victory{0%{transform:scale(.92);filter:brightness(1.75)}100%{transform:scale(1);filter:brightness(1)}}
 @media(max-width:900px){.prog-shop-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.prog-shop-card img{aspect-ratio:1.3}}
 @media(max-height:470px) and (orientation:landscape){
- #btn-title-how{top:5px;right:6px;padding:5px 7px;font-size:10px;min-height:30px}
  #btn-select-how{min-height:24px;min-width:25px;font-size:12px!important;padding:3px!important}
- #screen-title .title-buttons .mode-bonus{font-size:9px;line-height:1.05}
  .prog-shop{padding:8px;max-height:96dvh}
  .prog-shop .prog-head{top:-8px;padding:5px 4px;gap:5px}
  .prog-shop .prog-ledger .shop-balance{font-size:25px}
@@ -2395,9 +2357,21 @@ html { -webkit-text-size-adjust: 100% !important; text-size-adjust: 100% !import
  .prize-spire{height:4px}
  .prize-portrait-wrap{width:94%}
 }
-#screen-title .title-buttons #btn-title-controls:last-child:nth-child(odd){grid-column:1/-1}
+@media(min-height:471px),(orientation:portrait){
+ #screen-title .title-buttons #btn-title-controls{grid-column:1/-1}
+}
+#btn-title-how{position:fixed}
+@media(max-height:470px) and (orientation:landscape){
+ #screen-title .title-buttons .mode-bonus{display:none}
+ #screen-title .title-buttons #btn-title-how{position:static;z-index:auto;min-height:25px!important;padding:4px!important;font-size:11px!important;white-space:normal;letter-spacing:.035em}
+ #screen-title .title-buttons #btn-title-controls{grid-column:auto}
+}
 #screen-select.tower-select-mode .select-title-wrap{gap:8px}
 #screen-select.tower-select-mode #select-step-title{margin-left:4px}
 #screen-select.tower-select-mode #slot-p1{flex-direction:row;justify-content:center;align-items:center;gap:20px}
 #screen-select.tower-select-mode #slot-p1 .slot-info{min-width:0;max-width:360px;flex:1}
 @media(max-height:470px) and (orientation:landscape){#screen-select.tower-select-mode .select-title-wrap{gap:4px}#screen-select.tower-select-mode #slot-p1{gap:8px}#screen-select.tower-select-mode #slot-p1 .slot-info{max-width:310px}}
+/* The desktop help shortcut remains in its existing top-right position. */
+@media(min-height:471px),(orientation:portrait){
+ #screen-title .title-buttons #btn-title-how{position:fixed;top:clamp(8px,2vh,24px);right:clamp(8px,2vw,24px);width:auto;height:auto;min-height:38px!important;padding:8px 12px!important;font-size:12px!important;line-height:normal!important;letter-spacing:normal!important;white-space:nowrap!important;border:1px solid #bc904f!important;border-radius:8px!important;background:#171c28!important;color:#ffe3a0!important;box-shadow:none!important}
+}
