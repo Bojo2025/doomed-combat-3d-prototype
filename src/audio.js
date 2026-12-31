@@ -1,5 +1,5 @@
-import {V9_IDS} from "./roster_v9.js?v=combat-v10-r1";
-import {V9_VOICE_LINES} from "./v9_voice_lines.js?v=combat-v10-r1";
+import {V9_IDS} from "./roster_v9.js?v=combat-v10-final";
+import {V9_VOICE_LINES} from "./v9_voice_lines.js?v=combat-v10-final";
 // ============================================================================
 // DOOMED COMBAT v0.7 — Heroic Orchestral SoundFont Loops + Arena Soundscape + Layered Hollywood Foley SFX
 // Rock-solid Android WebView AudioContext unlock + Master Compressor/Limiter

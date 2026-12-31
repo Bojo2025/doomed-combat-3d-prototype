@@ -1,5 +1,5 @@
 import * as THREE from '../vendor/three.module.min.js';
-import { MOCAP } from './mocap_data.js?v=combat-v10-r1';
+import { MOCAP } from './mocap_data.js?v=combat-v10-final';
 const CHILD={Spine:'Chest',Chest:'Neck',Neck:'Head',LeftShoulder:'LeftUpperArm',RightShoulder:'RightUpperArm',LeftUpperArm:'LeftLowerArm',RightUpperArm:'RightLowerArm',LeftLowerArm:'LeftHand',RightLowerArm:'RightHand',LeftUpperLeg:'LeftLowerLeg',RightUpperLeg:'RightLowerLeg',LeftLowerLeg:'LeftFoot',RightLowerLeg:'RightFoot'};
 const Q=a=>new THREE.Quaternion(...a);
 const V=a=>new THREE.Vector3(...a);
@@ -327,11 +327,20 @@ export function plantFeet(f,dt=1/60){
   if(!f.walkContact||f.walkContact.direction!==Math.sign(f.vx)||f.walkContact.facing!==f.facing)f.walkContact={direction:Math.sign(f.vx),facing:f.facing,feet:{}};
   const direction=Math.sign(f.vx)||f.facing;
   const stride=Math.min(1.12,Math.abs(f.vx)*period*.52);
+  const boss=f.def?.id==="lord_doom";
+  // A brief weighted knee/hip compression immediately after each planted
+  // heel strike is visual only; gait period, attack frames and locomotion
+  // speed remain exactly the original values. IK below keeps the boot planted.
+  if(boss){
+   const c=(phase*2)%1,pulse=c<.26?Math.sin(Math.PI*c/.26):0;
+   f.rig.bones.Hips.position.y-=.045*pulse/(f.rig.visualScale||1);
+   root.updateMatrixWorld(true);
+  }
   const walkTargets={};let lower=0;
   for(const [i,s] of ['Left','Right'].entries()){
    const u=(phase+i*.5)%1,stance=u<.52,t=stance?u/.52:(u-.52)/.48;
    const travel=stance?.5-t:-.5+(t*t*(3-2*t)),r=f.rig.groundRest[s],current=wp(f.rig.bones[s+'Foot']);
-   const anchor=new THREE.Vector3(f.x+direction*stride*travel,r.height+(stance?0:.20*Math.sin(Math.PI*t)),-f.facing*r.position.x);
+   const anchor=new THREE.Vector3(f.x+direction*stride*travel,r.height+(stance?0:(boss?.25:.20)*Math.sin(Math.PI*t)),-f.facing*r.position.x);
    const saved=f.walkContact.feet[s];
    if(stance){if(!saved?.stance||Math.abs(saved.x-f.x)>.60)f.walkContact.feet[s]={stance:true,x:anchor.x};else anchor.x=saved.x;}
    else f.walkContact.feet[s]={stance:false,x:anchor.x};

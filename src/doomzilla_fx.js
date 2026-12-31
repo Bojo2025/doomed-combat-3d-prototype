@@ -1,6 +1,6 @@
 // DoomZilla: cosmetic plasma exhaust mantle and live high-voltage claws.
 // No rigid cape, bone changes, hitboxes, animation state, or damage modifiers.
-// Three low-poly shader ribbons and two pooled arc meshes follow the existing rig.
+// One broad flowing translucent shader surface and two pooled claw arc meshes.
 import * as T from "../vendor/three.module.min.js";
 
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
@@ -8,58 +8,64 @@ const UP=V(0,1,0);
 const vertexShader=`
 varying vec2 vUv;
 uniform vec3 port,starboard;
-uniform float time,layer,charge,ground,down;
+uniform float time,charge,ground,down,wind;
 void main(){
  vUv=uv;
- float u=uv.x,v=uv.y;
- float side=u*2.-1.;
+ float u=uv.x,v=uv.y,side=2.*u-1.;
  vec3 p=mix(port,starboard,u);
- // All deformation is zero at the actual two back-vent sockets.
- float flex=v*v*(3.-2.*v);
- float phase=time*4.2-v*5.7+side*3.9+layer*1.2;
- p.x += side*flex*(.24+.08*layer)+sin(phase)*.14*flex;
- p.y -= v*(1.51-.56*down)+.10*flex*sin(side*5.5+layer+time*2.4);
- // Normalized fighter forward is +Z. Exhaust is always behind, even on crossover.
- float exhaust=(.43+1.06*v+.48*charge+.26*down);
- p.z -= v*exhaust*(.77+.30*sin(side*3.3+layer*.9)+.14*cos(phase));
- p.z -= flex*.13*layer;
- p.y = max(ground,p.y);
+ vec3 width=normalize(starboard-port);
+ float wave=sin(time*2.7-v*7.+side*5.8);
+ float spread=.48*sin(v*1.5708)+.27*v;
+ // A single uninterrupted sheet opens out from the two real back vent sockets.
+ // This is the same continuous curved shape as the approved Blender preview.
+ p+=width*(side*spread + .16*v*v + .125*sin(v*7.+time*2.7+side*2.)*v);
+ float fall=min(1.73,max(.12,p.y-ground-.02));
+ p.y-=fall*v+.06*v*sin(v*6.+time*2.7+side*4.);
+ // Always behind normalized forward +Z. More exhaust sweep during charge,
+ // running and knockdown; no trailing rigid cloth or actual collision geometry.
+ p.z-=.38*v+.44*v*v+.16*wave*v + (.22*charge+.34*wind+.22*down)*v*v;
+ // A broad curved cross-section preserves the sheet silhouette even for the
+ // arena's strict side-on camera; edges are still translucent and feathery.
+ p.z-=(.38*side+.18*side*side)*v*v;
+ // Broad soft hem stays just above the floor, even in a crouch or knockdown.
+ p.y=max(ground,p.y);
  gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
 }`;
 const fragmentShader=`
 varying vec2 vUv;
-uniform float time,layer,charge,opacity;
+uniform float time,charge,opacity;
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
+float noise(vec2 p){
+ vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
+}
 void main(){
  float u=vUv.x,v=vUv.y;
- float side=u*2.-1.;
- float flow=v*13.-time*6.;
- // Curled streaming filaments, hotter near the vent and inside the mantle.
- float warp=.65*sin(flow*.42+u*7.+layer)+.23*sin(flow*1.12-u*11.);
- float strand=pow(max(0.,sin(u*32.+warp*2.6+layer*1.4)),13.);
- float fine=pow(max(0.,sin(u*69.+warp*4.5+v*20.)),20.);
- float pulse=.48+.52*sin(flow+u*11.+layer);
- float width=smoothstep(0.,.16,u)*(1.-smoothstep(.84,1.,u));
- float cut=.82+.17*sin(u*15.+sin(u*9.)*2.+layer)+.035*sin(time*6.+u*24.);
- float tail=1.-smoothstep(cut-.16,cut,v);
- float mist=pow(max(0.,1.-abs(side)),.45)*(1.-v*.7);
- float rootHeat=exp(-v*7.)*(.4+.6*abs(sin(u*6.28318)));
- float heat=clamp(strand*.90+fine*.33+pulse*.09+rootHeat*.44+charge*.15,0.,1.);
- vec3 red=vec3(.98,.004,.035), hot=vec3(1.,.045,.074), whitehot=vec3(1.,.41,.43);
- vec3 col=mix(mix(red,hot,heat),whitehot,pow(heat,4.));
- float alpha=width*tail*(.27*mist + .62*strand + .23*fine + .30*rootHeat)*opacity*(1.+charge*.40);
- gl_FragColor=vec4(col,min(.92,alpha));
+ // Flowing stretched volume-like noise; no isolated thin stripe masks.
+ vec2 q=vec2(u*18.+.84*sin(v*5.8-time*1.55+u*6.),v*4.6-time*1.35);
+ float n=.60*noise(q)+.26*noise(q*2.13+vec2(9.1,3.))+ .14*noise(q*4.27);
+ float fine=noise(vec2(u*52.+.6*sin(v*8.-time*2.),v*9.-time*2.));
+ float filament=smoothstep(.47,.80,n*.82+fine*.18);
+ float vents=exp(-v*7.)*(exp(-pow((u-.22)*7.,2.))+exp(-pow((u-.78)*7.,2.)));
+ float heat=clamp(n*.77+filament*.21+vents*.14+charge*.12,0.,1.);
+ vec3 dark=vec3(.22,.004,.016),red=vec3(.82,.012,.026),hot=vec3(1.,.10,.04);
+ vec3 c=mix(mix(dark,red,smoothstep(.20,.60,heat)),hot,smoothstep(.57,.86,heat));
+ float edges=smoothstep(0.,.12,u)*(1.-smoothstep(.88,1.,u));
+ float ragged=.030*(fine-.5)+.027*sin(u*26.+time*1.6);
+ float hem=1.-smoothstep(.84,1.,v+ragged);
+ float alpha=edges*hem*(.58+.29*n+.09*filament+.10*vents)*opacity*(1.+.11*charge);
+ gl_FragColor=vec4(c,min(.91,alpha));
 }`;
 
-function capeLayer(layer){
- const geo=new T.PlaneGeometry(2,1,18,18);
+function capeSurface(){
+ const geo=new T.PlaneGeometry(2,1,28,28);
  const mat=new T.ShaderMaterial({
-  uniforms:{port:{value:V()},starboard:{value:V()},time:{value:0},layer:{value:layer},charge:{value:0},ground:{value:.04},down:{value:0},opacity:{value:1}},
+  uniforms:{port:{value:V()},starboard:{value:V()},time:{value:0},charge:{value:0},ground:{value:.04},down:{value:0},wind:{value:0},opacity:{value:1}},
   vertexShader,fragmentShader,transparent:true,depthWrite:false,side:T.DoubleSide,
-  blending:T.AdditiveBlending,toneMapped:false
+  blending:T.NormalBlending,toneMapped:false
  });
- const mesh=new T.Mesh(geo,mat);mesh.name="PlasmaCapeStream_"+layer;
- // Vertex shader modifies geometry bounds; never incorrectly cull the flowing cape.
- mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=false;mesh.renderOrder=2+layer;
+ const mesh=new T.Mesh(geo,mat);mesh.name="DoomZilla_ContinuousPlasmaCape";
+ mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=false;mesh.renderOrder=3;
  return mesh;
 }
 function arcPool(name,color,radius){
@@ -70,15 +76,15 @@ function arcPool(name,color,radius){
 }
 export function initDoomzillaFx(f,parent){
  const group=new T.Group();group.name="DoomZilla_PlasmaMantle";parent.add(group);
- const layers=[0,1,2].map(capeLayer);group.add(...layers);
+ const cape=capeSurface(),layers=[cape];group.add(cape);
  const aura=arcPool("DoomZilla_ClawPlasmaGlow",0xff1930,.018),core=arcPool("DoomZilla_ClawHotCore",0xffc3a8,.006);
  group.add(aura,core);
  const chest=f.rig.bones.Chest, eyes=f.materialBase.filter(({m})=>m.emissive&&/scarlet plasma|white hot red|vent|emissive/i.test(m.name||""));
  return {group,layers,aura,core,chest,eyes,
   // Raw model uses -Z-facing. These local Chest points are the two vent apertures.
   // Transform through the actual bone to normalized root coordinates on every frame.
-  basePort:V(-.23,.30,.33),baseStarboard:V(.23,.30,.33),
-  left:V(),right:V(),down:0,charge:0,velocity:0,
+  basePort:V(-.39,.354,.345),baseStarboard:V(.39,.354,.345),
+  left:V(),right:V(),down:0,charge:0,wind:0,
   temp:new T.Object3D(),dir:V(),across:V(),curve:V(),prev:V(),wr:V(),el:V(),a:V(),b:V(),idx:0
  };
 }
@@ -123,11 +129,10 @@ export function updateDoomzillaFx(s,f,parent,t,dt,spec){
  s.left.copy(s.basePort);s.right.copy(s.baseStarboard);
  s.chest.localToWorld(s.left);s.chest.localToWorld(s.right);
  parent.worldToLocal(s.left);parent.worldToLocal(s.right);
- for(let i=0;i<s.layers.length;i++){
-  const u=s.layers[i].material.uniforms;
-  u.port.value.copy(s.left);u.starboard.value.copy(s.right);u.time.value=t;u.charge.value=s.charge;u.ground.value=(.045-f.y)/(f.rig.visualScale||1);u.down.value=s.down;
-  u.opacity.value=(i===0?.96:i===1?.60:.37)*(1-.5*s.down);
- }
+ s.wind=T.MathUtils.lerp(s.wind,T.MathUtils.clamp(Math.abs(f.vx)/5,0,1),1-Math.exp(-dt*6));
+ const u=s.layers[0].material.uniforms;
+ u.port.value.copy(s.left);u.starboard.value.copy(s.right);u.time.value=t;u.charge.value=s.charge;u.ground.value=(.045-f.y)/(f.rig.visualScale||1);u.down.value=s.down;u.wind.value=s.wind;
+ u.opacity.value=1-.36*s.down;
  for(const {m,em} of s.eyes){m.emissive.setHex(0xff0827);m.color.setHex(0xff1835);m.emissiveIntensity=Math.min(2.7,Math.max(1.3,em||1))*(.93+.20*Math.sin(t*8.4)+s.charge*.45);}
  s.idx=0;handArcs(s,f,"Left",t);handArcs(s,f,"Right",t);
  for(const pool of [s.aura,s.core]){pool.count=s.idx;pool.instanceMatrix.needsUpdate=true;pool.visible=s.idx>0;}

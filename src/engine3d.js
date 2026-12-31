@@ -4,17 +4,17 @@
 // THREE.AnimationMixer Cross-Fade State Machine, Hitstop, Bone-Attached Particles
 // ============================================================================
 import * as THREE from "../vendor/three.module.min.js";
-import {updateCombatVFX7,impactCombatVFX7,disposeCombatVFX7} from "./combat_vfx7.js?v=combat-v10-r1";
-import {cinema,impactJuice,tickJuice,clearJuice} from "./combat_juice7.js?v=combat-v10-r1";
+import {updateCombatVFX7,impactCombatVFX7,disposeCombatVFX7} from "./combat_vfx7.js?v=combat-v10-final";
+import {cinema,impactJuice,tickJuice,clearJuice} from "./combat_juice7.js?v=combat-v10-final";
 import { RoomEnvironment } from "../vendor/RoomEnvironment.js";
-import { buildFighterRig3D, getFighterWeightProfile, preloadFighterModels, hasGlbModel } from "./rig3d.js?v=combat-v10-r1";
-import { ANIMATION_CLIPS, LOOPING_STATES, buildClipsForRig } from "./animations3d.js?v=combat-v10-r1";
-import { sound } from "./audio.js?v=combat-v10-r1";
-import {applyMocapClips,plantFeet,protectBatch2SpecialGuard} from "./realism_motion.js?v=combat-v10-r1";
-import {KITS,makePowerSpecs,addPowerClips,initV3Fighter,updateV3Visual} from "./combat_kits.js?v=combat-v10-r1";
-import {batchModule,V8_BATCH2} from "./batch1_combat.js?v=combat-v10-r1";
-import {isBatchProjectile,spawnBatchProjectile,updateBatchProjectile} from "./batch1_projectiles.js?v=combat-v10-r1";
-import {prepareRealism,dressArena} from "./realism_arena.js?v=combat-v10-r1";
+import { buildFighterRig3D, getFighterWeightProfile, preloadFighterModels, hasGlbModel } from "./rig3d.js?v=combat-v10-final";
+import { ANIMATION_CLIPS, LOOPING_STATES, buildClipsForRig } from "./animations3d.js?v=combat-v10-final";
+import { sound } from "./audio.js?v=combat-v10-final";
+import {applyMocapClips,plantFeet,protectBatch2SpecialGuard} from "./realism_motion.js?v=combat-v10-final";
+import {KITS,makePowerSpecs,addPowerClips,initV3Fighter,updateV3Visual} from "./combat_kits.js?v=combat-v10-final";
+import {batchModule,V8_BATCH2} from "./batch1_combat.js?v=combat-v10-final";
+import {isBatchProjectile,spawnBatchProjectile,updateBatchProjectile} from "./batch1_projectiles.js?v=combat-v10-final";
+import {prepareRealism,dressArena} from "./realism_arena.js?v=combat-v10-final";
 
 const ARENA_MIN_X = -6.8;
 const ARENA_MAX_X = 6.8;
@@ -633,8 +633,33 @@ export class KombatEngine3D {
       f.actions.land?.setEffectiveTimeScale(f.actions.land.getClip().duration/LAND_RECOVERY);
     }
     f.landingCount=(f.landingCount||0)+1;
-    sound.playLand?.(true);this.camShake=Math.max(this.camShake,.075+Math.min(.06,Math.abs(velocity)*.006));
-    this._spawnParticles(new THREE.Vector3(f.x,.055,0),14,"#a39787",{dust:true,speed:3.4,scale:.78,life:.43});
+    sound.playLand?.(true);
+    const big=f.def.id==="lord_doom";if(big)f.bossLandingCount=(f.bossLandingCount||0)+1;
+    this.camShake=Math.max(this.camShake,big?.20+Math.min(.08,Math.abs(velocity)*.008):.075+Math.min(.06,Math.abs(velocity)*.006));
+    this._spawnParticles(new THREE.Vector3(f.x,.055,0),big?22:14,"#a39787",{dust:true,speed:big?3.9:3.4,scale:big?1.2:.78,life:big?.52:.43});
+  }
+  // Only DoomZilla's presentation: contact impulses fire on the same
+  // alternating gait phase that plantFeet uses, never on a repeating input
+  // timer. This adds weight to both controlled and AI movement without
+  // modifying speed, recovery, physics or attack input.
+  _updateDoomzillaStomp(f,dt){
+    if(f.def.id!=="lord_doom")return;
+    const walk=f.grounded&&Math.abs(f.vx)>.3&&["walk_fwd","walk_back","dash","dodge"].includes(f.actionState);
+    if(!walk){f.bossStompPose=null;return;}
+    const a=f.actions[f.currentAnim],clip=a?.getClip();if(!clip)return;
+    const phase=((a.time/clip.duration)%1+1)%1;
+    const next={name:f.currentAnim,facing:f.facing,left:phase,right:(phase+.5)%1};
+    const prev=f.bossStompPose;f.bossStompPose=next;
+    if(!prev||prev.name!==next.name||prev.facing!==next.facing)return;
+    for(const [side,field] of [["Left","left"],["Right","right"]]){
+      if(!(prev[field]>.52&&next[field]<.24))continue;
+      const foot=this._getBoneWorldPos(f,side+"Foot",new THREE.Vector3());foot.y=.045;
+      f.bossStompCount=(f.bossStompCount||0)+1;
+      f.bossStompLastSide=side;
+      this.camShake=Math.max(this.camShake,.075);
+      sound.playLand?.(true);
+      this._spawnParticles(foot,8,"#9c9085",{dust:true,speed:1.55,scale:.95,life:.38,dirX:-Math.sign(f.vx)*.3});
+    }
   }
   _strikeBlend(spec){
     // Same active windows / cancel rules; only the presentation changes.
@@ -1076,6 +1101,7 @@ export class KombatEngine3D {
     this._syncFighterTransform(this.p1);
     this._syncFighterTransform(this.p2);
     plantFeet(this.p1,dt);plantFeet(this.p2,dt);
+    this._updateDoomzillaStomp(this.p1,dt);this._updateDoomzillaStomp(this.p2,dt);
     for(const f of [this.p1,this.p2]){updateV3Visual(f,dt);this._updateV3BuffFx(f,dt);batchModule(f)?.update?.(f,f===this.p1?this.p2:this.p1,dt,this,MOVE_SPECS[f.moveKey]);protectBatch2SpecialGuard(f);updateCombatVFX7(f,f===this.p1?this.p2:this.p1,dt,this,MOVE_SPECS[f.moveKey]);}
     if(this.phase==="fight") this._updateV3Projectiles(dt);
     this._swingTrail(this.p1,dt);this._swingTrail(this.p2,dt);
@@ -1345,7 +1371,7 @@ export class KombatEngine3D {
       f.actionState = movingFwd ? "walk_fwd" : "walk_back";
       this._playAnim(f, f.actionState, 0.08);
       f.stepDustTimer -= dt;
-      if (f.stepDustTimer <= 0) {
+      if (f.stepDustTimer <= 0 && f.def.id!=="lord_doom") {
         f.stepDustTimer = 0.28;
         const footPos = this._getBoneWorldPos(f, "L_Foot", this._vA);
         this._spawnParticles(footPos, 3, "#7a7068", { dust: true, speed: 1.1, scale: 0.65, life: 0.22 });

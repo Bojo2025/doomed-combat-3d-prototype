@@ -1,4 +1,4 @@
-import {V9_IDS} from "./roster_v9.js?v=combat-v10-r1";
+import {V9_IDS} from "./roster_v9.js?v=combat-v10-final";
 // ============================================================================
 // DOOMED COMBAT 3D — Procedural Rigged 3D Humanoid Fighter Builder & Weight Classes
 // 100% Free Three.js Articulated THREE.Bone Hierarchy + PBR Armor Silhouettes
@@ -79,7 +79,7 @@ export async function preloadFighterModels(fighterIds = []) {
         return Promise.resolve(s);
       }
       if (_glbPromiseCache.has(id)) return _glbPromiseCache.get(id);
-      const url = GLB_FIGHTER_MODELS[id] + (id==="lord_doom"?"?v=combat-v10-r1":id==="apex_vector"?"?v=combat-v72-20261228":["web_slinger","ironwolf","prism_veil","pyronova","hex_sovereign","micro_strike"].includes(id)?"?v=combat-v8-20261228":"?v=combat-v7-20261228");
+      const url = GLB_FIGHTER_MODELS[id] + (id==="lord_doom"?"?v=combat-v10-final":id==="apex_vector"?"?v=combat-v72-20261228":["web_slinger","ironwolf","prism_veil","pyronova","hex_sovereign","micro_strike"].includes(id)?"?v=combat-v8-20261228":"?v=combat-v7-20261228");
       const p = new Promise((resolve, reject) => {
         _gltfLoader.load(
           url,
@@ -108,12 +108,11 @@ function buildGlbFighterRig3D(fighter, wp) {
 
   const rootGroup = new THREE.Group();
   rootGroup.name = "FighterRoot_GLB_" + id;
-  // The compact, hornless DoomZilla is 2.2353 units tall before scaling.
-  // 1.18 gives a 2.6376-unit rest height, 20% taller than the next-tallest
-  // real GLB (Black Beast, 2.1874). Scale BEFORE measuring the bind skeleton
-  // and planted-foot rest height. HP, speed, damage, and the original weight
-  // profile/anti-spam parameters remain unchanged.
-  const visualScale = id === "lord_doom" ? 1.18 : 1;
+  // User-approved FINAL GLB natural height 2.30773584; 1.30224879 gives
+  // exactly 3.005247m, 1.5x actual Ironwolf (2.003498m) in rest pose.
+  // Apply only visual scaling before measuring the actual skeleton and foot
+  // targets. Original boss HP, damage, weight profile and AI stay unchanged.
+  const visualScale = id === "lord_doom" ? 1.30224879 : 1;
   rootGroup.scale.setScalar(visualScale);
 
   const model = SkeletonUtils.clone(template);

@@ -1,5 +1,5 @@
 import * as THREE from "../vendor/three.module.min.js";
-import {batchKits,batchSpecs} from "./batch1_combat.js?v=combat-v10-r1";
+import {batchKits,batchSpecs} from "./batch1_combat.js?v=combat-v10-final";
 export const FIGHTER_IDS=[...new Set(["ironwolf","prism_veil","pyronova","web_slinger",...Object.keys(batchKits)])];
 const moves={
  ironwolf:{color:"#ff9a4b",powers:[
