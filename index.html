@@ -5,11 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>DOOMED COMBAT 3D — Bojo Solutions</title>
   <link rel="icon" type="image/png" href="assets/icon-512.png" />
-  <link rel="preload" as="image" href="assets/characters/portrait_web_slinger.webp" />
-  <link rel="preload" as="image" href="assets/characters/portrait_ironwolf.webp" />
-  <link rel="preload" as="image" href="assets/characters/portrait_prism_veil.webp" />
-  <link rel="preload" as="image" href="assets/characters/portrait_pyronova.webp" />
-  <link rel="stylesheet" href="styles/kombat.css?v=combat-v10-final" />
+  <link rel="preload" as="image" href="assets/characters/portrait_web_slinger.webp?v=combat-v10-store" />
+  <link rel="preload" as="image" href="assets/characters/portrait_ironwolf.webp?v=combat-v10-store" />
+  <link rel="preload" as="image" href="assets/characters/portrait_prism_veil.webp?v=combat-v10-store" />
+  <link rel="preload" as="image" href="assets/characters/portrait_pyronova.webp?v=combat-v10-store" />
+  <link rel="stylesheet" href="styles/kombat.css?v=combat-v10-store" />
 </head>
 <body>
   <div id="game-shell">
@@ -19,11 +19,11 @@
       <div class="title-faceoff" aria-hidden="true">
         <div class="faceoff-fighter faceoff-left">
           <div class="faceoff-glow hero-glow"></div>
-          <img src="assets/characters/faceoff_web_slinger.png" alt="" class="faceoff-sprite hero-sprite" />
+          <img src="assets/characters/faceoff_web_slinger.png?v=combat-v10-store" alt="" class="faceoff-sprite hero-sprite" />
         </div>
         <div class="faceoff-fighter faceoff-right">
           <div class="faceoff-glow doom-glow"></div>
-          <img src="assets/characters/faceoff_vanish_woman.png" alt="" class="faceoff-sprite doom-sprite" />
+          <img src="assets/characters/faceoff_vanish_woman.png?v=combat-v10-store" alt="" class="faceoff-sprite doom-sprite" />
         </div>
       </div>
       <div class="title-content v110-home">
@@ -83,7 +83,7 @@
 
       <div class="matchup-bar">
         <div id="slot-p1" class="fighter-slot active-slot">
-          <img id="p1-preview-img" src="assets/characters/portrait_web_slinger.webp" alt="P1" />
+          <img id="p1-preview-img" src="assets/characters/portrait_web_slinger.webp?v=combat-v10-store" alt="P1" />
           <div class="slot-info">
             <div class="slot-tag p1-tag">P1 • YOUR FIGHTER</div>
             <div id="p1-preview-name" class="slot-name">WEB SLINGER</div>
@@ -107,7 +107,7 @@
             <div id="p2-preview-power" class="slot-power">SUPER: PRISMATIC COLLAPSE</div>
             <div id="p2-preview-stats" class="slot-stats right"></div>
           </div>
-          <img id="p2-preview-img" src="assets/characters/portrait_prism_veil.webp" alt="P2" />
+          <img id="p2-preview-img" src="assets/characters/portrait_prism_veil.webp?v=combat-v10-store" alt="P2" />
         </div>
       </div>
 
@@ -319,7 +319,7 @@
           <div class="modal-actions">
             <button id="btn-next-ladder" class="btn-boss hidden">TOWER PROGRESS →</button>
             <button id="btn-next-survival" class="btn-survival hidden">NEXT CHALLENGER (+35% HP) →</button>
-            <button id="btn-double-coins" class="btn-boss hidden">WATCH AD • 2× COINS (DEMO)</button>
+            <button id="btn-double-coins" class="btn-boss hidden">WATCH AD • 2× COINS</button>
             <button id="btn-rematch" class="btn-primary">REMATCH</button>
             <button id="btn-back-select" class="btn-secondary">CHARACTER SELECT</button>
           </div>
@@ -346,7 +346,7 @@
       <img id="fighter-lock-img" alt="" class="prog-locked-art" />
       <h2 id="fighter-lock-name"></h2><p id="fighter-lock-hint"></p>
       <div id="fighter-lock-status" class="prog-status" role="status"></div>
-      <div class="prog-lock-actions"><button id="btn-lock-buy" class="btn-fight">UNLOCK</button><button id="btn-lock-trial" class="btn-secondary">WATCH AD · 1 MATCH (DEMO)</button><button id="btn-lock-shop" class="btn-small">OPEN SHOP</button></div>
+      <div class="prog-lock-actions"><button id="btn-lock-buy" class="btn-fight">UNLOCK</button><button id="btn-lock-trial" class="btn-secondary">WATCH AD · TRY FOR 1 MATCH</button><button id="btn-lock-shop" class="btn-small">OPEN SHOP</button></div>
     </dialog>
     <dialog id="new-fighter-unlocked" class="prog-dialog prog-unlock" aria-labelledby="new-fighter-heading">
       <div class="prog-unlock-ray" aria-hidden="true"></div>
@@ -359,6 +359,6 @@
     </dialog>
   </div>
 
-  <script type="module" src="src/app.js?v=combat-v10-final"></script>
+  <script type="module" src="src/app.js?v=combat-v10-store"></script>
 </body>
 </html>

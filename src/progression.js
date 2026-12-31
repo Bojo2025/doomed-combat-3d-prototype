@@ -83,5 +83,44 @@ export function createProgression(storage){
   devUnlockAll(){p.unlocked=[...ALL_IDS];p.trial=null;save();}
  };
 }
-// WEB TEST STUB: replace with the platform reward callback later (never invokes an ad network).
-export function showRewardedAd(callback){if(typeof callback==="function")callback();}
+// Platform integration contracts. The native host must install BojoMonetization and
+// resolve only when the real SDK confirms completion and its reward event.
+// No provider, cancelled/interrupted ad or failed SDK call never grants a reward.
+export const UNLOCK_ALL_PRODUCT_ID="unlock_all_regular_fighters";
+export function isProgressionDevMode(){
+ try{return new URLSearchParams(globalThis.location?.search||"").get("devProgression")==="1";}catch(_){return false;}
+}
+let adPending=false,purchasePending=false;
+export async function showRewardedAd(callback){
+ if(typeof callback!=="function")return {ok:false,reason:"Reward unavailable."};
+ if(adPending)return {ok:false,reason:"An ad is already in progress."};
+ const adapter=globalThis.BojoMonetization;
+ if(!isProgressionDevMode()&&typeof adapter?.showRewardedAd!=="function")return {ok:false,reason:"Rewarded ads are unavailable right now."};
+ adPending=true;
+ try{
+  if(!isProgressionDevMode()){
+   let result;
+   try{result=await adapter.showRewardedAd();}catch(_){return {ok:false,reason:"Unable to load an ad right now."};}
+   if(result?.completed!==true||result?.rewardEarned!==true)return {ok:false,reason:"Ad was not completed. No reward granted."};
+  }
+  // Explicit development-only mock or a completed SDK reward, never an automatic
+  // production grant. The callback is invoked once for this invocation.
+  callback();return {ok:true};
+ }finally{adPending=false;}
+}
+// Reserved Play Billing adapter. There is deliberately no purchase UI or unlock
+// bypass yet. A verified paid entitlement may be handled by a future caller for
+// regular fighters only; DoomZilla remains locked until the Challenge is won.
+export async function purchaseUnlockAll(callback){
+ if(typeof callback!=="function")return {ok:false,reason:"Purchase unavailable."};
+ if(purchasePending)return {ok:false,reason:"A purchase is already in progress."};
+ const adapter=globalThis.BojoMonetization;
+ if(typeof adapter?.purchaseUnlockAll!=="function")return {ok:false,reason:"Purchases are unavailable right now."};
+ purchasePending=true;
+ try{
+  let receipt;
+  try{receipt=await adapter.purchaseUnlockAll(UNLOCK_ALL_PRODUCT_ID);}catch(_){return {ok:false,reason:"Purchase could not be completed."};}
+  if(receipt?.verified!==true||receipt?.completed!==true||receipt.productId!==UNLOCK_ALL_PRODUCT_ID)return {ok:false,reason:"Purchase was not verified."};
+  callback(receipt);return {ok:true};
+ }finally{purchasePending=false;}
+}

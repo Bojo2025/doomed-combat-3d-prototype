@@ -8,11 +8,13 @@ import {KITS,FIGHTER_IDS} from "./combat_kits.js?v=combat-v10-final";
 import {icon,CONTROL_DESCS} from "./combat_icons.js?v=combat-v10-final";
 import { KombatEngine } from "./engine3d.js?v=combat-v10-final";
 import { sound } from "./audio.js?v=combat-v10-final";
-import {createProgression,BOSS_ID,COIN_PRICES,showRewardedAd} from "./progression.js?v=combat-v10-final";
+import {createProgression,BOSS_ID,COIN_PRICES,showRewardedAd,isProgressionDevMode} from "./progression.js?v=combat-v10-store";
 let progressStorage=null;try{progressStorage=window.localStorage;}catch(_){}
 const progression=createProgression(progressStorage);
 const $=id=>document.getElementById(id);
-const devProgression=new URLSearchParams(location.search).get("devProgression")==="1";
+const devProgression=isProgressionDevMode();
+const PORTRAIT_CACHE_VERSION="combat-v10-store";
+const portraitUrl=f=>{const [path,query=""]=f.portrait.split("?");const params=new URLSearchParams(query);params.set("v",PORTRAIT_CACHE_VERSION);return path+"?"+params.toString();};
 let activeMatch=null,launchPending=false,lastReward=null,lockFighterId=null,announceQueue=[];
 const nextMatchId=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+"-"+Math.random().toString(36).slice(2);
 
@@ -22,7 +24,7 @@ if(new URLSearchParams(location.search).get("silent")==="1") sound.muted=true;
 // Begin loading and decoding all roster portraits at boot, before character selection.
 const portraitCache=new Map();
 const portraitReady=Promise.allSettled(FIGHTER_IDS.map(id=>{
- const url=FIGHTER_BY_ID[id].portrait, img=new Image();
+ const url=portraitUrl(FIGHTER_BY_ID[id]), img=new Image();
  img.loading="eager";img.decoding="async";img.src=url;portraitCache.set(id,img);
  return img.decode();
 }));
@@ -161,13 +163,13 @@ function renderShop(){
  const v=progression.snapshot();
  refreshProgressionCounters();
  const trialEl=$("shop-trial");
- trialEl.textContent=v.trial?"TRIAL READY: "+FIGHTER_BY_ID[v.trial].name+" • Quick Match will use it, or select in Versus/Training. Consumed on entry.":"WEB DEMO: rewarded ads grant a one-match ticket without showing an actual ad.";
+ trialEl.textContent=v.trial?"TRIAL READY: "+FIGHTER_BY_ID[v.trial].name+" • Quick Match will use it, or select in Versus/Training. Consumed on entry.":"Watch a rewarded ad when available to try a locked fighter for one match.";
  const grid=$("shop-grid");grid.replaceChildren();
  const ids=[...FIGHTER_IDS.filter(id=>!progression.isUnlocked(id)),...FIGHTER_IDS.filter(id=>progression.isUnlocked(id))];
  for(const id of ids){
   const f=FIGHTER_BY_ID[id],own=progression.isUnlocked(id),hint=progression.hint(id),ticket=v.trial===id;
   const card=document.createElement("article");card.className="prog-shop-card"+(own?" owned":ticket?" trial-ready":" locked")+(id===BOSS_ID?" boss-shop":"");card.dataset.shopId=id;
-  const img=document.createElement("img");img.src=f.portrait;img.alt=own||ticket?f.name:"Locked "+f.name;img.loading="lazy";
+  const img=document.createElement("img");img.src=portraitUrl(f);img.alt=own||ticket?f.name:"Locked "+f.name;img.loading="lazy";
   const info=document.createElement("div");info.className="prog-shop-info";
   const name=document.createElement("h3");name.textContent=f.name+(id===BOSS_ID?" · BOSS":"");info.append(name);
   const reward=document.createElement("p");reward.textContent=own?"UNLOCKED":ticket?"1 MATCH TRIAL READY":hint.full;info.append(reward);
@@ -189,7 +191,7 @@ $("btn-prog-dev-unlock").addEventListener("click",()=>{if(!devProgression)return
 function openLockDetails(id,reason=""){
  lockFighterId=id;const f=FIGHTER_BY_ID[id];if(!f)return;
  const v=progression.snapshot(),own=progression.isUnlocked(id),ticket=v.trial===id,hint=progression.hint(id);
- $("fighter-lock-img").src=f.portrait;$("fighter-lock-img").alt=f.name;
+ $("fighter-lock-img").src=portraitUrl(f);$("fighter-lock-img").alt=f.name;
  $("fighter-lock-img").classList.toggle("revealed",own||ticket);
  $("fighter-lock-name").textContent=f.name;
  $("btn-lock-shop").hidden=shopDialog.open;
@@ -197,7 +199,7 @@ function openLockDetails(id,reason=""){
  $("fighter-lock-status").textContent=reason||("◆ "+v.coins+" COINS"+(ticket?" • TRIAL READY":""));
  const buy=$("btn-lock-buy"),trial=$("btn-lock-trial");
  buy.hidden=own||id===BOSS_ID;buy.disabled=own||id===BOSS_ID||v.coins<COIN_PRICES[id];buy.textContent="◆ UNLOCK • "+(COIN_PRICES[id]??0)+" COINS";
- trial.hidden=own||id===BOSS_ID;trial.disabled=!!v.trial;trial.textContent=ticket?"✓ TRIAL READY":"WATCH AD · TRY FOR 1 MATCH (DEMO)";
+ trial.hidden=own||id===BOSS_ID;trial.disabled=!!v.trial;trial.textContent=ticket?"✓ TRIAL READY":"WATCH AD · TRY FOR 1 MATCH";
  if(!own&&id!==BOSS_ID&&v.trial&&v.trial!==id)$("fighter-lock-status").textContent+=" • Use your current trial first.";
  showDialog(lockDialog);
 }
@@ -214,14 +216,19 @@ $("btn-lock-buy").addEventListener("click",()=>{
  if(!result.ok){$("fighter-lock-status").textContent=result.reason;return;}
  lockDialog.close();selectNewlyAvailable(id);refreshProgressionUI();announceUnlocks(result.unlocked,"Purchased with earned coins.");
 });
-$("btn-lock-trial").addEventListener("click",()=>{
- const id=lockFighterId,btn=$("btn-lock-trial");btn.disabled=true;
- showRewardedAd(()=>{
+$("btn-lock-trial").addEventListener("click",async()=>{
+ const id=lockFighterId,btn=$("btn-lock-trial");
+ if(btn.disabled||btn.hidden)return;
+ btn.disabled=true;
+ const stillHere=()=>lockDialog.open&&lockFighterId===id;
+ const completion=await showRewardedAd(()=>{
   const result=progression.grantTrial(id);
-  if(!result.ok){$("fighter-lock-status").textContent=result.reason;return;}
-  lockDialog.close();if(shopDialog.open)$("shop-status").textContent="Demo reward granted. Quick Match will use your ticket, or select in Versus/Training.";
+  if(!result.ok){if(stillHere()){$("fighter-lock-status").textContent=result.reason;btn.disabled=!!progression.snapshot().trial;}return;}
+  if(stillHere())lockDialog.close();
+  if(shopDialog.open)$("shop-status").textContent="Trial unlocked. Quick Match will use your ticket, or select in Versus/Training.";
   selectNewlyAvailable(id);refreshProgressionUI();
  });
+ if(!completion.ok&&stillHere()){$("fighter-lock-status").textContent=completion.reason;btn.disabled=!!progression.snapshot().trial;}
 });
 function announceUnlocks(ids,note){
  for(const id of ids||[])if(FIGHTER_BY_ID[id])announceQueue.push({id,note});
@@ -230,7 +237,7 @@ function announceUnlocks(ids,note){
 function showNextUnlock(){
  const next=announceQueue.shift();if(!next)return;
  const f=FIGHTER_BY_ID[next.id];
- $("new-fighter-img").src=f.portrait;$("new-fighter-img").alt=f.name;
+ $("new-fighter-img").src=portraitUrl(f);$("new-fighter-img").alt=f.name;
  $("new-fighter-name").textContent=f.name;$("new-fighter-note").textContent=next.note;
  showDialog(unlockDialog);
 }
@@ -271,7 +278,7 @@ function renderRoster() {
     }
 
     const img = document.createElement("img");
-    img.src = fighter.portrait;
+    img.src = portraitUrl(fighter);
     img.alt = fighter.name;
     img.loading = "lazy";
     card.appendChild(img);
@@ -318,7 +325,7 @@ function updateSelectPreview() {
   $("slot-p1").querySelector(".slot-tag").textContent=progression.canTrial(p1.id,state.mode)?"P1 • ONE-MATCH TRIAL":"P1 • YOUR FIGHTER";
   const sp2 = getSpecialForFighter(p2);
 
-  document.getElementById("p1-preview-img").src = p1.portrait;
+  document.getElementById("p1-preview-img").src = portraitUrl(p1);
   document.getElementById("p1-preview-img").alt = p1.name + " portrait";
   document.getElementById("p1-preview-name").textContent = p1.name;
   document.getElementById("p1-preview-power").textContent = "SUPER: " + (KITS[p1.id]?.super[0]||sp1.label);
@@ -326,7 +333,7 @@ function updateSelectPreview() {
   const s1El = document.getElementById("p1-preview-stats");
   if (s1El) s1El.innerHTML = '<span class="arch-pill">' + pr1.archetype + '</span><span class="stat-chip">PWR<span class="stat-bar pwr"><i style="width:' + pr1.pwr + '%"></i></span></span><span class="stat-chip">SPD<span class="stat-bar spd"><i style="width:' + pr1.spd + '%"></i></span></span><span class="stat-chip">ARM<span class="stat-bar arm"><i style="width:' + pr1.arm + '%"></i></span></span>';
 
-  document.getElementById("p2-preview-img").src = p2.portrait;
+  document.getElementById("p2-preview-img").src = portraitUrl(p2);
   document.getElementById("p2-preview-img").alt = p2.name + " portrait";
   document.getElementById("p2-preview-name").textContent = p2.name;
   document.getElementById("p2-preview-power").textContent =
@@ -429,7 +436,7 @@ function renderTowerScreen() {
   const pr = getFighterProfile(p1);
   document.getElementById("tower-progress-badge").textContent = "MATCH " + (state.ladderIndex + 1) + " / " + state.ladderQueue.length;
   document.getElementById("tower-player-card").innerHTML =
-    '<img src="' + p1.portrait + '" alt="' + p1.name + '" />' +
+    '<img src="' + portraitUrl(p1) + '" alt="' + p1.name + '" />' +
     '<div style="font-size:10px;font-weight:900;color:#00e5ff;">CHALLENGER • ' + pr.archetype + '</div>' +
     '<div style="font-size:15px;font-weight:900;color:#fff;">' + p1.name + '</div>' +
     '<div style="font-size:10px;color:#ffcf33;font-weight:800;">SPECIAL: ' + getSpecialForFighter(p1).label + '</div>' +
@@ -443,7 +450,7 @@ function renderTowerScreen() {
     const div = document.createElement("div");
     div.className = "tower-rung" + (isCleared ? " cleared" : "") + (isCurrent ? " current" : "") + (opp.isBoss ? " boss" : "");
     div.innerHTML =
-      '<img src="' + opp.portrait + '" alt="' + opp.name + '" />' +
+      '<img src="' + portraitUrl(opp) + '" alt="' + opp.name + '" />' +
       '<div class="rung-meta">' +
       '<div class="rung-num">' + (opp.isBoss ? "FINAL BOSS • RUNG 6" : "RUNG " + (idx + 1)) + '</div>' +
       '<div class="rung-name">' + opp.name + '</div>' +
@@ -478,9 +485,9 @@ function launchCurrentFight() {
   const p2 = FIGHTER_BY_ID[state.p2Id] || FIGHTER_BY_ID.prism_veil
   const stage = STAGE_BY_ID[p2.isBoss ? "iron_citadel" : state.stageId] || STAGES[0];
 
-  document.getElementById("hud-p1-portrait").src = p1.portrait;
+  document.getElementById("hud-p1-portrait").src = portraitUrl(p1);
   document.getElementById("hud-p1-name").textContent = p1.name;
-  document.getElementById("hud-p2-portrait").src = p2.portrait;
+  document.getElementById("hud-p2-portrait").src = portraitUrl(p2);
   document.getElementById("hud-p2-name").textContent = p2.name;
   configureV3Icons(p1.id);
   document.getElementById("match-end-modal").classList.add("hidden");
@@ -609,7 +616,7 @@ function showMatchEnd(res) {
   lastReward=progression.awardMatch(res,{id:activeMatch.id,mode:activeMatch.mode,ladderCleared:isGrandChamp,survivalStreak:state.survivalStreak});
   const coinText=$("modal-rewards"),doubleBtn=$("btn-double-coins");
   coinText.classList.toggle("hidden",!lastReward.ok);
-  doubleBtn.classList.toggle("hidden",!lastReward.ok);doubleBtn.disabled=false;doubleBtn.textContent="WATCH AD • 2× COINS (DEMO)";
+  doubleBtn.classList.toggle("hidden",!lastReward.ok);doubleBtn.disabled=false;doubleBtn.textContent="WATCH AD • 2× COINS";
   if(lastReward.ok)coinText.textContent="◆ +"+lastReward.amount+" COINS"+(lastReward.perfect?" • "+lastReward.perfect+" PERFECT ROUND"+(lastReward.perfect===1?"":"S"):"")+(lastReward.superFinish?" • SUPER FINISH":"")+" • BALANCE: "+lastReward.coins;
   refreshProgressionCounters();
   document.getElementById("modal-title").textContent = isGrandChamp ? ("GRAND CHAMPION: " + winner.name + "!") : (winner.name + " WINS!");
@@ -618,7 +625,7 @@ function showMatchEnd(res) {
     : (res.winnerSide === 1 && res.wasBoss ? "DOOMZILLA DEFEATED!"
     : (state.mode === "survival" && res.winnerSide === 1 ? ("SURVIVAL STREAK: " + state.survivalStreak + " (+35% HP)") : "COMBAT COMPLETE"));
   document.getElementById("modal-quote").textContent = '"' + prof.quote + '"';
-  document.getElementById("modal-winner-img").src = winner.portrait;
+  document.getElementById("modal-winner-img").src = portraitUrl(winner);
   document.getElementById("modal-score").textContent = res.p1Wins + " — " + res.p2Wins;
 
   const extraEl = document.getElementById("modal-extra-stats");
@@ -641,14 +648,19 @@ function showMatchEnd(res) {
   modal.classList.remove("hidden");
   if(lastReward.ok&&lastReward.unlocked.length)announceUnlocks(lastReward.unlocked,state.mode==="boss"?"The final boss is now yours.":state.mode==="ladder"?"Arcade Tower cleared.":"Survival milestone reached.");
 }
-$("btn-double-coins").addEventListener("click",()=>{
- if(!lastReward?.ok)return;
- const id=lastReward.id;const btn=$("btn-double-coins");btn.disabled=true;
- showRewardedAd(()=>{
+$("btn-double-coins").addEventListener("click",async()=>{
+ const receipt=lastReward,btn=$("btn-double-coins");if(!receipt?.ok||btn.disabled||btn.hidden)return;
+ const id=receipt.id;btn.disabled=true;
+ const stillHere=()=>lastReward?.id===id&&!$("match-end-modal").classList.contains("hidden");
+ const completion=await showRewardedAd(()=>{
   const result=progression.doubleCoins(id);
-  if(result.ok){$("modal-rewards").textContent="◆ +"+(lastReward.amount+result.extra)+" COINS • DEMO REWARD DOUBLED • BALANCE: "+result.coins;btn.textContent="✓ DOUBLE COINS CLAIMED";}
+  if(result.ok&&stillHere()){$("modal-rewards").textContent="◆ +"+(receipt.amount+result.extra)+" COINS • REWARD DOUBLED • BALANCE: "+result.coins;btn.textContent="✓ DOUBLE COINS CLAIMED";}
   refreshProgressionCounters();
  });
+ if(!completion.ok&&stillHere()){
+  $("modal-rewards").textContent="◆ +"+receipt.amount+" COINS • BALANCE: "+progression.snapshot().coins+" • "+completion.reason;
+  btn.disabled=false;
+ }
 });
 
 document.getElementById("btn-rematch").addEventListener("click",()=>{if(!$("btn-rematch").classList.contains("hidden")&&!activeMatch?.trial)launchCurrentFight();});
